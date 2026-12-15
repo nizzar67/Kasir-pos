@@ -2,9 +2,9 @@
 const NAMA_TOKO = "d'Drinks.id";
 const ALAMAT_TOKO = "Jl. Raya Sumberwudi-Karanggeneng Lamongan";
 
-// Konfigurasi Supabase (pertahankan URL & Key proyek Anda jika sudah terisi)
-const SUPABASE_URL = 'https://YOUR_PROJECT_ID.supabase.co';
-const SUPABASE_ANON_KEY = 'YOUR_SUPABASE_ANON_KEY';
+// Konfigurasi Supabase
+const SUPABASE_URL = 'https://nncsyhzldqnnionptdtl.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_ti_C2K9utPMD7iCjsKXZig_u7KDCqrs';
 
 const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
