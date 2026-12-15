@@ -1,3 +1,5 @@
+let daftarStokLog = [];
+
 // Kompres foto di browser menjadi maks 450px (WebP ~35-50KB) sebelum upload
 function kompresGambar(file, maxSize = 450, kualitas = 0.78) {
   return new Promise((resolve, reject) => {
@@ -220,7 +222,6 @@ async function simpanProduk(e) {
       return;
     }
 
-    // Audit & Log Stok jika ada perubahan harga atau stok
     if (produkLama) {
       if (Number(produkLama.harga_jual) !== harga_jual || Number(produkLama.harga_modal) !== harga_modal) {
         await catatAudit(
@@ -273,21 +274,23 @@ async function hapusProduk(id) {
   await loadProduk();
 }
 
-// --- FITUR RESTOCK & JEJAK PERGERAKAN STOK ---
+// --- FITUR RESTOCK, JEJAK PERGERAKAN STOK & HAPUS RIWAYAT ---
 async function bukaModalRestock(pilihProdukId = null) {
+  const admin = isAdmin();
+  if ($('btn-hapus-semua-stoklog')) $('btn-hapus-semua-stoklog').hidden = !admin;
+  if ($('th-aksi-stoklog')) $('th-aksi-stoklog').hidden = !admin;
+
   renderModalRestock(pilihProdukId);
   $('modal-restock').showModal();
   await loadStokLog();
 }
 
 function renderModalRestock(pilihProdukId = null) {
-  // 1. Isi dropdown produk
   $('rs-produk').innerHTML = daftarProduk.map(p =>
     `<option value="${p.id}">${esc(p.nama_barang)} (Stok saat ini: ${p.stok})</option>`
   ).join('');
   if (pilihProdukId) $('rs-produk').value = pilihProdukId;
 
-  // 2. Render daftar belanja (stok <= stok_min)
   const perluBeli = daftarProduk.filter(p => Number(p.stok) <= Number(p.stok_min ?? 5));
   const tbodyBelanja = $('tabel-belanja');
   if (!perluBeli.length) {
@@ -313,7 +316,7 @@ async function simpanRestock(e) {
   const ket = $('rs-ket').value.trim();
 
   const p = daftarProduk.find(x => Number(x.id) === produkId);
-  if (!p || qty <= 0) return toast('Pilih produk dan jumlah yang valid');
+  if (!p || qty <= 0) return alert('Pilih produk dan jumlah yang valid');
 
   const stokSebelum = Number(p.stok) || 0;
   const delta = jenis === 'restock' ? qty : -qty;
@@ -327,7 +330,7 @@ async function simpanRestock(e) {
   btn.disabled = false;
   btn.textContent = 'Simpan Pergerakan Stok';
 
-  if (error) return toast('Gagal memperbarui stok: ' + error.message);
+  if (error) return alert('Gagal memperbarui stok: ' + error.message);
 
   await catatStokLog(p.id, p.nama_barang, jenis, delta, stokSebelum, stokSesudah, ket);
   toast(`Stok ${p.nama_barang} diperbarui (${stokSebelum} -> ${stokSesudah})`);
@@ -337,19 +340,22 @@ async function simpanRestock(e) {
 }
 
 async function loadStokLog() {
+  const admin = isAdmin();
   const tbody = $('tabel-stok-log');
   const { data, error } = await db
     .from('stok_log')
     .select('*')
     .order('created_at', { ascending: false })
-    .limit(60);
+    .limit(120);
 
-  if (error || !data || !data.length) {
-    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--muted);padding:14px">Belum ada catatan pergerakan stok.</td></tr>';
+  daftarStokLog = data || [];
+
+  if (error || !daftarStokLog.length) {
+    tbody.innerHTML = `<tr><td colspan="${admin ? 7 : 6}" style="text-align:center;color:var(--muted);padding:14px">Belum ada catatan pergerakan stok.</td></tr>`;
     return;
   }
 
-  tbody.innerHTML = data.map(l => {
+  tbody.innerHTML = daftarStokLog.map(l => {
     const plus = l.qty_ubah > 0;
     const warna = plus ? '#137333' : 'var(--danger)';
     return `
@@ -360,9 +366,47 @@ async function loadStokLog() {
         <td style="font-weight:800;color:${warna}">${plus ? '+' : ''}${l.qty_ubah}</td>
         <td>${l.stok_sebelum} &rarr; <strong>${l.stok_sesudah}</strong></td>
         <td>${esc(l.keterangan || '-')}<br><small style="color:var(--muted)">Oleh: ${esc(l.oleh)}</small></td>
+        ${admin ? `<td><button type="button" class="btn-del" data-hapus-stoklog-id="${esc(l.id)}">Hapus</button></td>` : ''}
       </tr>
     `;
   }).join('');
+}
+
+async function hapusSatuStokLog(id) {
+  if (!isAdmin()) return alert('Akses ditolak: Khusus Admin');
+  const item = daftarStokLog.find(x => String(x.id) === String(id));
+  if (!item) return;
+  if (!confirm(`Hapus catatan riwayat stok "${item.nama_barang}" ini?`)) return;
+
+  const { error } = await db.from('stok_log').delete().eq('id', item.id);
+  if (error) return alert('Gagal menghapus catatan stok: ' + error.message);
+
+  await loadStokLog();
+  alert('Catatan riwayat stok berhasil dihapus.');
+}
+
+async function hapusSemuaStokLog() {
+  if (!isAdmin()) return alert('Akses ditolak: Khusus Admin');
+  if (!daftarStokLog.length) return alert('Riwayat pergerakan stok sudah kosong.');
+  if (!confirm('Hapus SEMUA riwayat pergerakan stok secara permanen? (Jumlah stok produk saat ini tidak akan berubah)')) return;
+
+  const btn = $('btn-hapus-semua-stoklog');
+  btn.disabled = true;
+  btn.textContent = 'Menghapus…';
+
+  try {
+    const ids = daftarStokLog.map(x => x.id);
+    const { error } = await db.from('stok_log').delete().in('id', ids);
+    if (error) throw error;
+
+    await loadStokLog();
+    alert('Semua riwayat pergerakan stok berhasil dihapus.');
+  } catch (e) {
+    alert('Gagal menghapus semua riwayat stok: ' + e.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Hapus Semua Riwayat';
+  }
 }
 
 // Pratinjau foto saat dipilih dari galeri/kamera
@@ -409,6 +453,13 @@ if ($('btn-buka-restock')) $('btn-buka-restock').addEventListener('click', () =>
 if ($('btn-lihat-belanja')) $('btn-lihat-belanja').addEventListener('click', () => bukaModalRestock());
 if ($('btn-tutup-restock')) $('btn-tutup-restock').addEventListener('click', () => $('modal-restock').close());
 if ($('form-restock')) $('form-restock').addEventListener('submit', simpanRestock);
+if ($('btn-hapus-semua-stoklog')) $('btn-hapus-semua-stoklog').addEventListener('click', hapusSemuaStokLog);
+if ($('tabel-stok-log')) {
+  $('tabel-stok-log').addEventListener('click', e => {
+    const b = e.target.closest('button[data-hapus-stoklog-id]');
+    if (b) hapusSatuStokLog(b.dataset.hapusStoklogId);
+  });
+}
 if ($('tabel-belanja')) {
   $('tabel-belanja').addEventListener('click', e => {
     const b = e.target.closest('button[data-pilih-restock]');
