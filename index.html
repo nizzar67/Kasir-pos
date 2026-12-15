@@ -47,15 +47,28 @@
       <div class="user-info">
         <span id="ui-nama-user">Pengguna</span>
         <span class="role-badge" id="ui-role-badge">Role</span>
+        <span class="shift-pill closed" id="ui-shift-badge">Shift Tutup</span>
       </div>
     </div>
     <div class="top-actions">
+      <button class="btn-outline" id="btn-buka-shift" type="button">Buka / Tutup Shift</button>
+      <button class="btn-outline" id="btn-buka-restock" type="button">Restock & Log Stok</button>
       <button class="btn-outline" id="btn-buka-riwayat" type="button">Riwayat & Laporan</button>
       <button class="btn-outline" id="btn-buka-promo" type="button" hidden>Kelola Promo</button>
-      <button class="btn-outline" id="btn-buka-akun" type="button" hidden>Kelola Akun & Sandi</button>
+      <button class="btn-outline" id="btn-buka-audit" type="button" hidden>Log Audit</button>
+      <button class="btn-outline" id="btn-buka-akun" type="button" hidden>Kelola Akun</button>
       <button class="btn-logout" id="btn-logout" type="button">Keluar</button>
     </div>
   </header>
+
+  <!-- BANNER PERINGATAN STOK MENIPIS -->
+  <div class="low-stock-banner" id="banner-stok-menipis" hidden>
+    <div class="lsb-text">
+      <strong>Peringatan Stok Menipis!</strong>
+      <span id="lsb-detail">0 produk perlu segera dibeli/restock.</span>
+    </div>
+    <button type="button" class="btn-outline" id="btn-lihat-belanja" style="padding:6px 12px;font-size:12px">Daftar Belanja</button>
+  </div>
 
   <div class="app">
     <section class="panel" aria-labelledby="t-produk">
@@ -120,27 +133,187 @@
   </div>
 </div>
 
-<!-- DIALOG STRUK PEMBAYARAN & CETAK ULANG -->
+<!-- DIALOG STRUK PEMBAYARAN, CETAK & WHATSAPP -->
 <dialog id="struk">
   <h2 id="s-judul">Pembayaran berhasil</h2>
   <div style="color:var(--muted);font-size:13px" id="s-inv"></div>
   <div class="rc" id="s-detail"></div>
+
+  <!-- KIRIM STRUK VIA WHATSAPP -->
+  <div class="wa-box">
+    <label for="s-wa-nomor">Kirim Struk via WhatsApp (Opsional)</label>
+    <div class="promo-row">
+      <input class="inp" id="s-wa-nomor" type="tel" placeholder="Contoh: 08123456789" style="margin-top:0">
+      <button type="button" class="btn-wa" id="s-kirim-wa">Kirim WA</button>
+    </div>
+  </div>
+
   <div class="struk-actions">
     <button class="btn-print" id="s-cetak" type="button">Cetak Struk</button>
     <button class="pay" id="s-tutup" type="button">Selesai</button>
   </div>
 </dialog>
 
-<!-- DIALOG RIWAYAT TRANSAKSI & LAPORAN -->
+<!-- DIALOG SHIFT KASIR (BUKA / TUTUP KASIR) -->
+<dialog id="modal-shift">
+  <div class="head" style="margin-bottom:8px">
+    <h2>Shift Kasir (Buka / Tutup Kas)</h2>
+    <button class="btn-outline" id="btn-tutup-modal-shift" type="button">Tutup</button>
+  </div>
+
+  <!-- Form Buka Shift -->
+  <form id="form-buka-shift" class="form-grid" hidden>
+    <div class="form-full">
+      <div style="font-weight:800;font-size:15px">Mulai Shift Baru</div>
+      <div style="font-size:12px;color:var(--muted)">Masukkan jumlah uang modal awal di laci kasir sebelum melayani pembeli.</div>
+    </div>
+    <div class="form-full">
+      <label for="sh-kas-awal">Kas Awal di Laci (Rp) *</label>
+      <input class="inp" id="sh-kas-awal" type="number" min="0" value="0" required>
+    </div>
+    <div class="form-actions">
+      <button class="btn-save" type="submit" id="btn-submit-buka-shift">Buka Shift Sekarang</button>
+    </div>
+  </form>
+
+  <!-- Form Tutup Shift -->
+  <form id="form-tutup-shift" class="form-grid" hidden>
+    <div class="form-full">
+      <div style="font-weight:800;font-size:15px">Rekap Shift Berjalan</div>
+      <div style="font-size:12px;color:var(--muted)" id="sh-info-buka">Dibuka oleh -</div>
+    </div>
+    <div class="stat-box">
+      <div class="lbl">Kas Awal</div>
+      <div class="val" id="sh-val-awal" style="font-size:16px">Rp 0</div>
+    </div>
+    <div class="stat-box">
+      <div class="lbl">Penjualan Tunai</div>
+      <div class="val" id="sh-val-tunai" style="font-size:16px">Rp 0</div>
+    </div>
+    <div class="stat-box">
+      <div class="lbl">Penjualan QRIS</div>
+      <div class="val" id="sh-val-qris" style="font-size:16px">Rp 0</div>
+    </div>
+    <div class="stat-box top-item">
+      <div class="lbl">Tunai Seharusnya di Laci</div>
+      <div class="val" id="sh-val-seharusnya" style="font-size:16px">Rp 0</div>
+    </div>
+    <div class="form-full">
+      <label for="sh-uang-fisik">Hitung Uang Fisik Aktual di Laci (Rp) *</label>
+      <input class="inp" id="sh-uang-fisik" type="number" min="0" placeholder="Masukkan total uang tunai yang dihitung" required>
+      <div class="kembali" id="sh-box-selisih" style="margin-top:8px;margin-bottom:0">
+        <div class="row"><span>Selisih Kas</span><span id="sh-val-selisih">Rp 0 (Pas)</span></div>
+      </div>
+    </div>
+    <div class="form-full">
+      <label for="sh-catatan">Catatan Tutup Shift (Opsional)</label>
+      <input class="inp" id="sh-catatan" type="text" placeholder="Contoh: Kembalian kurang Rp 500 / aman">
+    </div>
+    <div class="form-actions">
+      <button class="btn-save" type="submit" id="btn-submit-tutup-shift">Tutup Shift & Simpan Rekap</button>
+    </div>
+  </form>
+
+  <h3 style="font-size:15px;margin-top:16px">Riwayat Buka / Tutup Shift</h3>
+  <div class="tbl-wrap">
+    <table class="tbl">
+      <thead>
+        <tr>
+          <th>Kasir & Waktu</th>
+          <th>Kas Awal</th>
+          <th>Tunai Sistem</th>
+          <th>Uang Fisik</th>
+          <th>Selisih</th>
+        </tr>
+      </thead>
+      <tbody id="tabel-shift"></tbody>
+    </table>
+  </div>
+</dialog>
+
+<!-- DIALOG RESTOCK, PERGERAKAN STOK & DAFTAR BELANJA -->
+<dialog id="modal-restock">
+  <div class="head" style="margin-bottom:8px">
+    <h2>Restock & Riwayat Stok</h2>
+    <button class="btn-outline" id="btn-tutup-restock" type="button">Tutup</button>
+  </div>
+
+  <!-- Daftar Belanja Stok Menipis -->
+  <div class="low-stock-panel" id="panel-daftar-belanja">
+    <h3 style="font-size:14px;margin-bottom:8px">Daftar Barang Perlu Dibeli (Stok &le; Batas Minimum)</h3>
+    <div class="tbl-wrap" style="margin-top:0">
+      <table class="tbl">
+        <thead>
+          <tr>
+            <th>Kode</th>
+            <th>Nama Barang</th>
+            <th>Sisa Stok</th>
+            <th>Min. Stok</th>
+            <th>Aksi Cepat</th>
+          </tr>
+        </thead>
+        <tbody id="tabel-belanja"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Form Barang Masuk / Restock -->
+  <form id="form-restock" class="form-grid" style="margin-top:14px">
+    <div class="form-full"><strong style="font-size:14px">Catat Barang Masuk (Restock) / Penyesuaian</strong></div>
+    <div>
+      <label for="rs-produk">Pilih Produk *</label>
+      <select class="inp" id="rs-produk" required></select>
+    </div>
+    <div>
+      <label for="rs-jenis">Jenis Pergerakan *</label>
+      <select class="inp" id="rs-jenis">
+        <option value="restock">Barang Masuk (+ Tambah Stok)</option>
+        <option value="koreksi">Koreksi / Barang Rusak (- Kurangi Stok)</option>
+      </select>
+    </div>
+    <div>
+      <label for="rs-qty">Jumlah (Qty) *</label>
+      <input class="inp" id="rs-qty" type="number" min="1" placeholder="Contoh: 20" required>
+    </div>
+    <div>
+      <label for="rs-ket">Keterangan / Supplier *</label>
+      <input class="inp" id="rs-ket" type="text" placeholder="Contoh: Belanja bahan dari agen" required>
+    </div>
+    <div class="form-actions">
+      <button class="btn-save" type="submit" id="btn-simpan-restock">Simpan Pergerakan Stok</button>
+    </div>
+  </form>
+
+  <h3 style="font-size:15px;margin-top:16px">Jejak Pergerakan Stok Terbaru</h3>
+  <div class="tbl-wrap">
+    <table class="tbl">
+      <thead>
+        <tr>
+          <th>Waktu (WIB)</th>
+          <th>Produk</th>
+          <th>Jenis</th>
+          <th>Perubahan</th>
+          <th>Stok Akhir</th>
+          <th>Keterangan & Oleh</th>
+        </tr>
+      </thead>
+      <tbody id="tabel-stok-log"></tbody>
+    </table>
+  </div>
+</dialog>
+
+<!-- DIALOG RIWAYAT TRANSAKSI, VOID, EXPORT & LAPORAN -->
 <dialog id="modal-riwayat">
   <div class="head" style="margin-bottom:8px">
     <div>
       <h2>Riwayat & Laporan Penjualan</h2>
       <div style="color:var(--muted);font-size:13px" id="lap-subjudul">Rekap transaksi toko</div>
     </div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap">
-      <button class="btn-danger-outline" id="btn-reset-laporan" type="button" hidden>Hapus Semua Riwayat</button>
-      <button class="btn-outline" id="btn-tutup-riwayat" type="button">Tutup</button>
+    <div style="display:flex;gap:6px;flex-wrap:wrap">
+      <button class="btn-outline" id="btn-export-excel" type="button" style="padding:7px 12px;font-size:12px">Export Excel</button>
+      <button class="btn-outline" id="btn-cetak-laporan" type="button" style="padding:7px 12px;font-size:12px">Cetak / PDF</button>
+      <button class="btn-danger-outline" id="btn-reset-laporan" type="button" hidden style="padding:7px 12px;font-size:12px">Reset Semua</button>
+      <button class="btn-outline" id="btn-tutup-riwayat" type="button" style="padding:7px 12px;font-size:12px">Tutup</button>
     </div>
   </div>
 
@@ -158,11 +331,12 @@
   <!-- Kartu Ringkasan -->
   <div class="stats-grid">
     <div class="stat-box">
-      <div class="lbl">Jumlah Transaksi</div>
+      <div class="lbl">Transaksi Sah</div>
       <div class="val" id="stat-trx">0</div>
+      <div class="sub-lbl" id="stat-void-count" style="color:var(--danger);font-weight:600">0 dibatalkan (void)</div>
     </div>
     <div class="stat-box">
-      <div class="lbl">Total Omzet</div>
+      <div class="lbl">Total Omzet Bersih</div>
       <div class="val" id="stat-omzet">Rp 0</div>
       <div class="sub-lbl" id="stat-rincian-bayar" style="color:var(--muted);font-weight:600">Tunai Rp 0 • QRIS Rp 0</div>
     </div>
@@ -210,7 +384,7 @@
       <thead>
         <tr>
           <th>Waktu & Invoice</th>
-          <th>Metode</th>
+          <th>Metode & Status</th>
           <th>Total</th>
           <th id="th-profit" hidden>Profit</th>
           <th>Aksi</th>
@@ -252,7 +426,7 @@
     </div>
     <div>
       <label for="f-nama">Nama Barang *</label>
-      <input class="inp" id="f-nama" type="text" placeholder="Contoh: Mie Instan Goreng" required autocomplete="off">
+      <input class="inp" id="f-nama" type="text" placeholder="Contoh: Lemon Tea" required autocomplete="off">
     </div>
     <div>
       <label for="f-modal">Harga Modal (Rp)</label>
@@ -260,11 +434,15 @@
     </div>
     <div>
       <label for="f-jual">Harga Jual (Rp) *</label>
-      <input class="inp" id="f-jual" type="number" min="0" placeholder="3500" required>
+      <input class="inp" id="f-jual" type="number" min="0" placeholder="5000" required>
     </div>
-    <div class="form-full">
+    <div>
       <label for="f-stok">Stok Saat Ini *</label>
       <input class="inp" id="f-stok" type="number" min="0" placeholder="25" required>
+    </div>
+    <div>
+      <label for="f-stok-min">Batas Peringatan Stok Min. *</label>
+      <input class="inp" id="f-stok-min" type="number" min="0" value="5" required>
     </div>
     <div class="form-actions">
       <button class="btn-save" type="submit" id="btn-simpan-produk">Simpan Produk</button>
@@ -281,7 +459,7 @@
           <th>Nama Barang</th>
           <th>Modal</th>
           <th>Jual</th>
-          <th>Stok</th>
+          <th>Stok (Min)</th>
           <th>Aksi</th>
         </tr>
       </thead>
@@ -346,6 +524,30 @@
   </div>
 </dialog>
 
+<!-- DIALOG LOG AUDIT AKTIVITAS (KHUSUS ADMIN) -->
+<dialog id="modal-audit">
+  <div class="head" style="margin-bottom:8px">
+    <div>
+      <h2>Log Audit Aktivitas Sistem</h2>
+      <div style="color:var(--muted);font-size:13px">Rekaman perubahan harga, void, hapus transaksi, dan shift</div>
+    </div>
+    <button class="btn-outline" id="btn-tutup-audit" type="button">Tutup</button>
+  </div>
+  <div class="tbl-wrap">
+    <table class="tbl">
+      <thead>
+        <tr>
+          <th>Waktu (WIB)</th>
+          <th>Aktivitas</th>
+          <th>Keterangan Detail</th>
+          <th>Pelaku</th>
+        </tr>
+      </thead>
+      <tbody id="tabel-audit"></tbody>
+    </table>
+  </div>
+</dialog>
+
 <!-- DIALOG KELOLA AKUN & SANDI (KHUSUS ADMIN) -->
 <dialog id="modal-akun">
   <div class="head" style="margin-bottom:8px">
@@ -397,8 +599,9 @@
   </div>
 </dialog>
 
-<!-- WADAH CETAK THERMAL -->
+<!-- WADAH CETAK STRUK THERMAL & LAPORAN HARIAN -->
 <div id="print-area"></div>
+<div id="print-report-area"></div>
 
 <div class="toast" id="toast" role="status" hidden></div>
 
@@ -406,6 +609,7 @@
 <script src="config.js"></script>
 <script src="produk.js"></script>
 <script src="promo.js"></script>
+<script src="shift.js"></script>
 <script src="kasir.js"></script>
 <script src="laporan.js"></script>
 <script src="auth.js"></script>
