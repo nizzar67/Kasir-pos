@@ -1,4 +1,4 @@
-const CACHE_NAME = 'kasir-pos-v3';
+const CACHE_NAME = 'kasir-pos-v4';
 const ASSETS = [
   './',
   './index.html',
@@ -27,7 +27,6 @@ self.addEventListener('activate', event => {
   self.clients.claim();
 });
 
-// Strategi Network-First: selalu ambil versi terbaru dari server, fallback ke cache jika sinyal putus
 self.addEventListener('fetch', event => {
   if (event.request.method !== 'GET') return;
   event.respondWith(
