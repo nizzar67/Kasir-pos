@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Kasir POS - d'Drinks.id</title>
 <link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#0f766e">
+<meta name="theme-color" content="#111111">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -51,6 +51,7 @@
     </div>
     <div class="top-actions">
       <button class="btn-outline" id="btn-buka-riwayat" type="button">Riwayat & Laporan</button>
+      <button class="btn-outline" id="btn-buka-promo" type="button" hidden>Kelola Promo</button>
       <button class="btn-outline" id="btn-buka-akun" type="button" hidden>Kelola Akun & Sandi</button>
       <button class="btn-logout" id="btn-logout" type="button">Keluar</button>
     </div>
@@ -72,7 +73,22 @@
       <div class="head"><h2 id="t-cart">Keranjang</h2></div>
       <ul class="lines" id="list-keranjang"></ul>
 
+      <!-- INPUT KODE PROMO DI KASIR -->
+      <div class="promo-box">
+        <label for="input-promo">Kode Promo</label>
+        <div class="promo-row">
+          <input class="inp" id="input-promo" type="text" placeholder="Masukkan kode promo…" autocomplete="off" style="margin-top:0;text-transform:uppercase">
+          <button type="button" class="btn-promo-apply" id="btn-pakai-promo">Pakai</button>
+          <button type="button" class="btn-promo-clear" id="btn-hapus-promo" hidden>Hapus</button>
+        </div>
+        <div class="promo-info" id="promo-status" hidden></div>
+      </div>
+
       <div class="sum">
+        <div class="row sub-disc" id="row-diskon" hidden>
+          <span>Hemat Promo</span>
+          <span id="label-diskon">- Rp 0</span>
+        </div>
         <div class="row total"><span>Total</span><span id="label-total">Rp 0</span></div>
 
         <label>Metode Pembayaran</label>
@@ -271,6 +287,62 @@
   </div>
 </dialog>
 
+<!-- DIALOG KELOLA PROMO (KHUSUS ADMIN) -->
+<dialog id="modal-promo">
+  <div class="head" style="margin-bottom:8px">
+    <h2 id="promo-judul">Buat Kode Promo Baru</h2>
+    <button class="btn-outline" id="btn-tutup-promo" type="button">Tutup</button>
+  </div>
+
+  <form id="form-promo" class="form-grid">
+    <input type="hidden" id="p-id">
+    <div>
+      <label for="p-kode">Kode Promo *</label>
+      <input class="inp" id="p-kode" type="text" placeholder="Contoh: HEMAT3000" required autocomplete="off" style="text-transform:uppercase">
+    </div>
+    <div>
+      <label for="p-nama">Nama / Keterangan Promo *</label>
+      <input class="inp" id="p-nama" type="text" placeholder="Contoh: Promo Jumat Berkah" required autocomplete="off">
+    </div>
+    <div>
+      <label for="p-harga">Harga Promo per Item (Rp) *</label>
+      <input class="inp" id="p-harga" type="number" min="0" placeholder="Contoh: 3000" required>
+    </div>
+    <div>
+      <label for="p-aktif">Status Promo</label>
+      <select class="inp" id="p-aktif">
+        <option value="true">Aktif (Bisa Dipakai)</option>
+        <option value="false">Nonaktif</option>
+      </select>
+    </div>
+    <div class="form-full">
+      <label>Pilih Barang yang Mendapat Harga Promo *</label>
+      <div class="promo-checklist" id="p-daftar-produk"></div>
+    </div>
+    <div class="form-actions">
+      <button class="btn-save" type="submit" id="btn-simpan-promo">Simpan Promo</button>
+      <button class="btn-cancel" type="button" id="btn-batal-promo" hidden>Batal Edit</button>
+    </div>
+  </form>
+
+  <h3 style="font-size:15px;margin-top:16px">Daftar Kode Promo</h3>
+  <div class="tbl-wrap">
+    <table class="tbl">
+      <thead>
+        <tr>
+          <th>Kode</th>
+          <th>Nama Promo</th>
+          <th>Harga Promo</th>
+          <th>Produk Berlaku</th>
+          <th>Status</th>
+          <th>Aksi</th>
+        </tr>
+      </thead>
+      <tbody id="tabel-promo"></tbody>
+    </table>
+  </div>
+</dialog>
+
 <!-- DIALOG KELOLA AKUN & SANDI (KHUSUS ADMIN) -->
 <dialog id="modal-akun">
   <div class="head" style="margin-bottom:8px">
@@ -330,6 +402,7 @@
 <!-- URUTAN PEMANGGILAN SCRIPT -->
 <script src="config.js"></script>
 <script src="produk.js"></script>
+<script src="promo.js"></script>
 <script src="kasir.js"></script>
 <script src="laporan.js"></script>
 <script src="auth.js"></script>
