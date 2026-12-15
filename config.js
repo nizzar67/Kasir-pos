@@ -1,32 +1,32 @@
-const NAMA_TOKO = 'TOKO KASIR POS';
-const ALAMAT_TOKO = 'Jl. Raya Utama No. 1';
+// Identitas Toko (tampil di struk thermal & header)
+const NAMA_TOKO = "d'Drinks.id";
+const ALAMAT_TOKO = "Jl. Raya Sumberwudi-Karanggeneng Lamongan";
 
-const SUPABASE_URL = 'https://nncsyhzldqnnionptdtl.supabase.co';
-const SUPABASE_KEY = 'sb_publishable_ti_C2K9utPMD7iCjsKXZig_u7KDCqrs';
-const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+// Konfigurasi Supabase (pertahankan URL & Key proyek Anda jika sudah terisi)
+const SUPABASE_URL = 'https://YOUR_PROJECT_ID.supabase.co';
+const SUPABASE_ANON_KEY = 'YOUR_SUPABASE_ANON_KEY';
+
+const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 // State Global
-let userAktif = null;
 let daftarProduk = [];
 let daftarAkun = [];
 let keranjang = [];
 let totalBelanja = 0;
 let sedangProses = false;
 let dataStrukAktif = null;
+let userAktif = null;
 
-// Helper DOM & Format
+// Helper Global
 const $ = id => document.getElementById(id);
-const rp = n => 'Rp ' + Number(n).toLocaleString('id-ID');
-const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({
-  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-}[c]));
+const rp = n => 'Rp ' + Number(n || 0).toLocaleString('id-ID');
+const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
 const isAdmin = () => userAktif && userAktif.role === 'admin';
 
-let toastTimer;
-function toast(pesan) {
-  const t = $('toast');
-  t.textContent = pesan;
-  t.hidden = false;
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.hidden = true, 3000);
+function toast(msg) {
+  const el = $('toast');
+  el.textContent = msg;
+  el.hidden = false;
+  clearTimeout(toast.t);
+  toast.t = setTimeout(() => { el.hidden = true; }, 2800);
 }
