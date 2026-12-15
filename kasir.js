@@ -160,7 +160,7 @@ async function prosesBayar() {
 
   const diskonTotal = Math.max(0, subtotalNormal - totalBelanja);
   const total = totalBelanja;
-  const waktuSekarang = new Date().toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
+  const waktuSekarangWIB = formatWaktuWIB(new Date());
 
   try {
     const { data: trx, error } = await db.from('transaksi')
@@ -205,7 +205,7 @@ async function prosesBayar() {
   tampilkanDialogStruk({
     judul: 'Pembayaran berhasil',
     noInvoice,
-    tanggal: waktuSekarang,
+    tanggal: waktuSekarangWIB,
     kasir: namaKasir,
     metode,
     kodePromo: kodePromoDipakai,
