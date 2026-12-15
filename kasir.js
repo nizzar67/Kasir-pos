@@ -15,6 +15,16 @@ function pilihMetodeBayar(metode) {
   hitungKembalian();
 }
 
+function getHargaEfektif(item) {
+  if (promoAktif && Array.isArray(promoAktif.produk_ids)) {
+    const masukPromo = promoAktif.produk_ids.map(Number).includes(Number(item.id));
+    if (masukPromo) {
+      return Math.min(Number(item.harga_jual), Number(promoAktif.harga_promo));
+    }
+  }
+  return Number(item.harga_jual);
+}
+
 function tambahKeKeranjang(id) {
   const produk = daftarProduk.find(p => p.id === id);
   if (!produk || produk.stok <= 0) return toast('Stok barang habis');
@@ -41,20 +51,39 @@ function ubahQty(id, delta) {
 }
 
 function renderKeranjang() {
-  totalBelanja = keranjang.reduce((s, k) => s + k.harga_jual * k.qty, 0);
+  let subtotalNormal = 0;
+  totalBelanja = 0;
   const totalQty = keranjang.reduce((s, k) => s + k.qty, 0);
 
   $('list-keranjang').innerHTML = keranjang.length
-    ? keranjang.map(k => `<li>
-        <span class="n">${esc(k.nama_barang)}</span>
-        <span class="sub">${rp(k.harga_jual * k.qty)}</span>
-        <span class="unit">${rp(k.harga_jual)} per item</span>
-        <span class="qty">
-          <button data-aksi="kurang" data-id="${k.id}" aria-label="Kurangi ${esc(k.nama_barang)}">−</button>
-          <span>${k.qty}</span>
-          <button data-aksi="tambah" data-id="${k.id}" aria-label="Tambah ${esc(k.nama_barang)}">+</button>
-        </span></li>`).join('')
+    ? keranjang.map(k => {
+        const hargaAsli = Number(k.harga_jual);
+        const hargaFinal = getHargaEfektif(k);
+        const kenaPromo = hargaFinal < hargaAsli;
+
+        subtotalNormal += hargaAsli * k.qty;
+        totalBelanja += hargaFinal * k.qty;
+
+        const infoHarga = kenaPromo
+          ? `<s>${rp(hargaAsli)}</s> <strong>${rp(hargaFinal)}</strong> <span class="promo-badge-item">PROMO</span>`
+          : `${rp(hargaAsli)} per item`;
+
+        return `<li>
+          <span class="n">${esc(k.nama_barang)}</span>
+          <span class="sub">${rp(hargaFinal * k.qty)}</span>
+          <span class="unit">${infoHarga}</span>
+          <span class="qty">
+            <button data-aksi="kurang" data-id="${k.id}" aria-label="Kurangi ${esc(k.nama_barang)}">−</button>
+            <span>${k.qty}</span>
+            <button data-aksi="tambah" data-id="${k.id}" aria-label="Tambah ${esc(k.nama_barang)}">+</button>
+          </span></li>`;
+      }).join('')
     : '<li class="kosong" style="display:block">Ketuk produk atau scan barcode untuk menambahkannya.</li>';
+
+  const totalDiskon = Math.max(0, subtotalNormal - totalBelanja);
+  $('row-diskon').hidden = totalDiskon <= 0;
+  $('label-diskon').textContent = '- ' + rp(totalDiskon);
+
   $('label-total').textContent = rp(totalBelanja);
   $('btn-kosongkan').hidden = !keranjang.length;
 
@@ -115,12 +144,21 @@ async function prosesBayar() {
   const noInvoice = 'INV-' + Date.now();
   const namaKasir = userAktif ? userAktif.nama_lengkap : 'Kasir';
   const metode = metodeBayarAktif;
-  const rincian = keranjang.map(k => ({
-    nama: k.nama_barang,
-    qty: k.qty,
-    harga: k.harga_jual,
-    sub: k.harga_jual * k.qty
-  }));
+  const kodePromoDipakai = promoAktif ? promoAktif.kode_promo : null;
+  let subtotalNormal = 0;
+
+  const rincian = keranjang.map(k => {
+    const hargaFinal = getHargaEfektif(k);
+    subtotalNormal += Number(k.harga_jual) * k.qty;
+    return {
+      nama: k.nama_barang + (hargaFinal < Number(k.harga_jual) ? ' (Promo)' : ''),
+      qty: k.qty,
+      harga: hargaFinal,
+      sub: hargaFinal * k.qty
+    };
+  });
+
+  const diskonTotal = Math.max(0, subtotalNormal - totalBelanja);
   const total = totalBelanja;
   const waktuSekarang = new Date().toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
 
@@ -132,7 +170,9 @@ async function prosesBayar() {
         bayar,
         kembalian,
         kasir_nama: namaKasir,
-        metode_bayar: metode
+        metode_bayar: metode,
+        kode_promo: kodePromoDipakai,
+        diskon_total: diskonTotal
       }])
       .select().single();
     if (error) throw error;
@@ -140,13 +180,14 @@ async function prosesBayar() {
     for (const item of keranjang) {
       const produkTerkini = daftarProduk.find(p => p.id === item.id);
       const stokAwal = produkTerkini ? produkTerkini.stok : item.stok;
+      const hargaSatuanFinal = getHargaEfektif(item);
 
       const d = await db.from('transaksi_detail').insert([{
         transaksi_id: trx.id,
         produk_id: item.id,
         qty: item.qty,
-        harga_satuan: item.harga_jual,
-        subtotal: item.harga_jual * item.qty
+        harga_satuan: hargaSatuanFinal,
+        subtotal: hargaSatuanFinal * item.qty
       }]);
       if (d.error) throw d.error;
 
@@ -167,6 +208,8 @@ async function prosesBayar() {
     tanggal: waktuSekarang,
     kasir: namaKasir,
     metode,
+    kodePromo: kodePromoDipakai,
+    diskonTotal,
     rincian,
     total,
     bayar,
@@ -174,6 +217,7 @@ async function prosesBayar() {
   });
 
   keranjang = [];
+  lepasKodePromo(true);
   $('input-bayar').value = '';
   pilihMetodeBayar('Tunai');
   sedangProses = false;
@@ -182,7 +226,7 @@ async function prosesBayar() {
   loadProduk();
 }
 
-// Event Listener Barcode Scanner (Tekan Enter di kotak pencarian)
+// Event Listener Barcode Scanner
 $('cari').addEventListener('keydown', e => {
   if (e.key !== 'Enter') return;
   e.preventDefault();
@@ -239,6 +283,7 @@ $('input-bayar').addEventListener('keydown', e => {
 $('btn-bayar').addEventListener('click', prosesBayar);
 $('btn-kosongkan').addEventListener('click', () => {
   keranjang = [];
+  lepasKodePromo(true);
   pilihMetodeBayar('Tunai');
   renderKeranjang();
 });
