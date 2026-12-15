@@ -67,8 +67,8 @@ async function bukaModalRiwayat() {
   $('box-stat-terlaris').hidden = !admin;
   $('admin-analytics').hidden = !admin;
   $('th-profit').hidden = !admin;
+  if ($('btn-reset-laporan')) $('btn-reset-laporan').hidden = !admin;
 
-  // Set default tanggal & bulan sesuai WIB hari ini
   $('filter-periode').value = 'harian';
   $('filter-tgl').value = getTanggalWIB();
   $('filter-bulan').value = getBulanWIB();
@@ -202,7 +202,10 @@ function renderLaporan() {
         <td><strong>${rp(t.total_harga)}</strong></td>
         ${admin ? `<td style="font-weight:700">${rp(profitTrx)}</td>` : ''}
         <td>
-          <button type="button" class="btn-edit" data-cetak-id="${t.id}">Struk</button>
+          <div class="act-btns">
+            <button type="button" class="btn-edit" data-cetak-id="${t.id}">Struk</button>
+            ${admin ? `<button type="button" class="btn-del" data-hapus-trx-id="${t.id}">Hapus</button>` : ''}
+          </div>
         </td>
       </tr>
     `;
@@ -306,11 +309,61 @@ function bukaStrukDariRiwayat(id) {
   });
 }
 
+// Hapus Satu Transaksi (Khusus Admin)
+async function hapusSatuTransaksi(id) {
+  if (!isAdmin()) return toast('Akses ditolak: Khusus Admin');
+  const trx = semuaTransaksi.find(t => t.id === id);
+  if (!trx) return;
+  if (!confirm(`Hapus transaksi ${trx.no_invoice} (${rp(trx.total_harga)})? Perhitungan omzet & profit akan diperbarui.`)) return;
+
+  await db.from('transaksi_detail').delete().eq('transaksi_id', id);
+  const { error } = await db.from('transaksi').delete().eq('id', id);
+
+  if (error) return toast('Gagal menghapus transaksi: ' + error.message);
+
+  semuaTransaksi = semuaTransaksi.filter(t => t.id !== id);
+  renderLaporan();
+  toast('Transaksi dihapus');
+}
+
+// Hapus Semua Riwayat Transaksi / Reset dari Awal (Khusus Admin)
+async function hapusSemuaTransaksi() {
+  if (!isAdmin()) return toast('Akses ditolak: Khusus Admin');
+  if (!semuaTransaksi.length) return toast('Riwayat transaksi sudah kosong');
+
+  const konfirmasi1 = confirm('PERINGATAN: Semua data riwayat transaksi, omzet, profit, dan grafik penjualan akan dihapus permanen agar perhitungan dimulai dari 0.\n\nLanjutkan?');
+  if (!konfirmasi1) return;
+
+  const btn = $('btn-reset-laporan');
+  btn.disabled = true;
+  btn.textContent = 'Menghapus…';
+
+  try {
+    const { error: errDetail } = await db.from('transaksi_detail').delete().gt('id', 0);
+    if (errDetail) throw errDetail;
+
+    const { error: errTrx } = await db.from('transaksi').delete().gt('id', 0);
+    if (errTrx) throw errTrx;
+
+    semuaTransaksi = [];
+    renderLaporan();
+    toast('Seluruh riwayat transaksi berhasil direset ke 0');
+  } catch (e) {
+    toast('Gagal mereset laporan: ' + e.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Hapus Semua Riwayat';
+  }
+}
+
 // Event Listener Laporan & Struk
 $('s-tutup').addEventListener('click', () => $('struk').close());
 $('s-cetak').addEventListener('click', cetakStrukThermal);
 $('btn-buka-riwayat').addEventListener('click', bukaModalRiwayat);
 $('btn-tutup-riwayat').addEventListener('click', () => $('modal-riwayat').close());
+if ($('btn-reset-laporan')) {
+  $('btn-reset-laporan').addEventListener('click', hapusSemuaTransaksi);
+}
 $('filter-periode').addEventListener('change', () => {
   const mode = $('filter-periode').value;
   $('filter-tgl').hidden = mode !== 'harian';
@@ -320,6 +373,13 @@ $('filter-periode').addEventListener('change', () => {
 $('filter-tgl').addEventListener('change', renderLaporan);
 $('filter-bulan').addEventListener('change', renderLaporan);
 $('tabel-riwayat').addEventListener('click', e => {
-  const b = e.target.closest('button[data-cetak-id]');
-  if (b) bukaStrukDariRiwayat(Number(b.dataset.cetak-id));
+  const btnCetak = e.target.closest('button[data-cetak-id]');
+  if (btnCetak) {
+    bukaStrukDariRiwayat(Number(btnCetak.dataset.cetak-id));
+    return;
+  }
+  const btnHapus = e.target.closest('button[data-hapus-trx-id]');
+  if (btnHapus) {
+    hapusSatuTransaksi(Number(btnHapus.dataset.hapusTrx-id));
+  }
 });
