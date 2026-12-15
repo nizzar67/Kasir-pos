@@ -1,3 +1,6 @@
+let daftarRiwayatShift = [];
+let daftarAuditLog = [];
+
 async function cekShiftAktif() {
   const { data } = await db
     .from('shift_kasir')
@@ -23,6 +26,10 @@ function updateBadgeShift() {
 }
 
 async function bukaModalShift() {
+  const admin = isAdmin();
+  if ($('btn-hapus-semua-shift')) $('btn-hapus-semua-shift').hidden = !admin;
+  if ($('th-aksi-shift')) $('th-aksi-shift').hidden = !admin;
+
   await cekShiftAktif();
   $('modal-shift').showModal();
 
@@ -35,7 +42,6 @@ async function bukaModalShift() {
     $('form-tutup-shift').hidden = false;
     $('sh-info-buka').textContent = `Dibuka oleh ${shiftAktif.kasir_nama} pada ${formatWaktuWIB(shiftAktif.waktu_buka)}`;
 
-    // Hitung pemasukan selama shift ini (transaksi selesai sejak waktu_buka)
     const { data: trxShift } = await db
       .from('transaksi')
       .select('total_harga, metode_bayar, status')
@@ -107,7 +113,7 @@ async function prosesBukaShift(e) {
   btn.disabled = false;
   btn.textContent = 'Buka Shift Sekarang';
 
-  if (error) return toast('Gagal membuka shift: ' + error.message);
+  if (error) return alert('Gagal membuka shift: ' + error.message);
 
   shiftAktif = data;
   updateBadgeShift();
@@ -149,7 +155,7 @@ async function prosesTutupShift(e) {
   btn.disabled = false;
   btn.textContent = 'Tutup Shift & Simpan Rekap';
 
-  if (error) return toast('Gagal menutup shift: ' + error.message);
+  if (error) return alert('Gagal menutup shift: ' + error.message);
 
   await catatAudit(
     'TUTUP_SHIFT',
@@ -163,19 +169,22 @@ async function prosesTutupShift(e) {
 }
 
 async function loadRiwayatShift() {
+  const admin = isAdmin();
   const tbody = $('tabel-shift');
   const { data, error } = await db
     .from('shift_kasir')
     .select('*')
     .order('waktu_buka', { ascending: false })
-    .limit(30);
+    .limit(100);
 
-  if (error || !data || !data.length) {
-    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--muted);padding:14px">Belum ada riwayat shift.</td></tr>';
+  daftarRiwayatShift = data || [];
+
+  if (error || !daftarRiwayatShift.length) {
+    tbody.innerHTML = `<tr><td colspan="${admin ? 6 : 5}" style="text-align:center;color:var(--muted);padding:14px">Belum ada riwayat shift.</td></tr>`;
     return;
   }
 
-  tbody.innerHTML = data.map(s => {
+  tbody.innerHTML = daftarRiwayatShift.map(s => {
     const selisih = Number(s.selisih) || 0;
     const selisihHtml = s.status === 'buka'
       ? '<span class="shift-pill">Sedang Buka</span>'
@@ -194,37 +203,127 @@ async function loadRiwayatShift() {
         <td>${rp(s.total_tunai_sistem)}</td>
         <td>${s.uang_fisik_akhir !== null ? rp(s.uang_fisik_akhir) : '-'}</td>
         <td>${selisihHtml}${s.catatan ? `<br><small style="color:var(--muted)">${esc(s.catatan)}</small>` : ''}</td>
+        ${admin ? `<td><button type="button" class="btn-del" data-hapus-shift-id="${esc(s.id)}">Hapus</button></td>` : ''}
       </tr>
     `;
   }).join('');
 }
 
-// Log Audit Viewer (Khusus Admin)
+async function hapusSatuShift(id) {
+  if (!isAdmin()) return alert('Akses ditolak: Khusus Admin');
+  const s = daftarRiwayatShift.find(x => String(x.id) === String(id));
+  if (!s) return;
+  if (!confirm(`Hapus riwayat shift milik ${s.kasir_nama} (${formatWaktuWIB(s.waktu_buka)})?`)) return;
+
+  const { error } = await db.from('shift_kasir').delete().eq('id', s.id);
+  if (error) return alert('Gagal menghapus riwayat shift: ' + error.message);
+
+  if (shiftAktif && String(shiftAktif.id) === String(s.id)) {
+    shiftAktif = null;
+    updateBadgeShift();
+  }
+  await loadRiwayatShift();
+  alert('Riwayat shift berhasil dihapus.');
+}
+
+async function hapusSemuaShift() {
+  if (!isAdmin()) return alert('Akses ditolak: Khusus Admin');
+  if (!daftarRiwayatShift.length) return alert('Riwayat shift sudah kosong.');
+  if (!confirm('Hapus SEMUA riwayat buka/tutup shift secara permanen?')) return;
+
+  const btn = $('btn-hapus-semua-shift');
+  btn.disabled = true;
+  btn.textContent = 'Menghapus…';
+
+  try {
+    const ids = daftarRiwayatShift.map(x => x.id);
+    const { error } = await db.from('shift_kasir').delete().in('id', ids);
+    if (error) throw error;
+
+    shiftAktif = null;
+    updateBadgeShift();
+    await loadRiwayatShift();
+    $('form-buka-shift').hidden = false;
+    $('form-tutup-shift').hidden = true;
+    alert('Semua riwayat shift berhasil dihapus.');
+  } catch (e) {
+    alert('Gagal menghapus semua riwayat shift: ' + e.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Hapus Semua Riwayat';
+  }
+}
+
+// --- LOG AUDIT VIEWER & HAPUS RIWAYAT (KHUSUS ADMIN) ---
 async function bukaModalAudit() {
-  if (!isAdmin()) return toast('Akses ditolak: Khusus Admin');
-  const tbody = $('tabel-audit');
-  tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;color:var(--muted);padding:16px">Memuat log audit…</td></tr>';
+  if (!isAdmin()) return alert('Akses ditolak: Khusus Admin');
   $('modal-audit').showModal();
+  await loadAuditLog();
+}
+
+async function loadAuditLog() {
+  const tbody = $('tabel-audit');
+  tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--muted);padding:16px">Memuat log audit…</td></tr>';
 
   const { data, error } = await db
     .from('audit_log')
     .select('*')
     .order('created_at', { ascending: false })
-    .limit(100);
+    .limit(150);
 
-  if (error || !data || !data.length) {
-    tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;color:var(--muted);padding:16px">Belum ada catatan aktivitas audit.</td></tr>';
+  daftarAuditLog = data || [];
+
+  if (error || !daftarAuditLog.length) {
+    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--muted);padding:16px">Belum ada catatan aktivitas audit.</td></tr>';
     return;
   }
 
-  tbody.innerHTML = data.map(a => `
+  tbody.innerHTML = daftarAuditLog.map(a => `
     <tr>
       <td style="white-space:nowrap;font-size:12px">${formatWaktuWIB(a.created_at)}</td>
       <td><span class="pay-tag">${esc(a.aksi)}</span></td>
       <td>${esc(a.detail)}</td>
       <td><strong>${esc(a.oleh)}</strong></td>
+      <td><button type="button" class="btn-del" data-hapus-audit-id="${esc(a.id)}">Hapus</button></td>
     </tr>
   `).join('');
+}
+
+async function hapusSatuAudit(id) {
+  if (!isAdmin()) return alert('Akses ditolak: Khusus Admin');
+  const item = daftarAuditLog.find(x => String(x.id) === String(id));
+  if (!item) return;
+  if (!confirm(`Hapus catatan log audit "${item.aksi}" ini?`)) return;
+
+  const { error } = await db.from('audit_log').delete().eq('id', item.id);
+  if (error) return alert('Gagal menghapus log audit: ' + error.message);
+
+  await loadAuditLog();
+  alert('Catatan log audit berhasil dihapus.');
+}
+
+async function hapusSemuaAudit() {
+  if (!isAdmin()) return alert('Akses ditolak: Khusus Admin');
+  if (!daftarAuditLog.length) return alert('Log audit sudah kosong.');
+  if (!confirm('Hapus SEMUA riwayat Log Audit secara permanen?')) return;
+
+  const btn = $('btn-hapus-semua-audit');
+  btn.disabled = true;
+  btn.textContent = 'Menghapus…';
+
+  try {
+    const ids = daftarAuditLog.map(x => x.id);
+    const { error } = await db.from('audit_log').delete().in('id', ids);
+    if (error) throw error;
+
+    await loadAuditLog();
+    alert('Semua riwayat Log Audit berhasil dihapus.');
+  } catch (e) {
+    alert('Gagal menghapus semua log audit: ' + e.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Hapus Semua Riwayat';
+  }
 }
 
 // Event Listener Shift & Audit
@@ -233,5 +332,20 @@ if ($('btn-tutup-modal-shift')) $('btn-tutup-modal-shift').addEventListener('cli
 if ($('form-buka-shift')) $('form-buka-shift').addEventListener('submit', prosesBukaShift);
 if ($('form-tutup-shift')) $('form-tutup-shift').addEventListener('submit', prosesTutupShift);
 if ($('sh-uang-fisik')) $('sh-uang-fisik').addEventListener('input', hitungSelisihShift);
+if ($('btn-hapus-semua-shift')) $('btn-hapus-semua-shift').addEventListener('click', hapusSemuaShift);
+if ($('tabel-shift')) {
+  $('tabel-shift').addEventListener('click', e => {
+    const b = e.target.closest('button[data-hapus-shift-id]');
+    if (b) hapusSatuShift(b.dataset.hapusShiftId);
+  });
+}
+
 if ($('btn-buka-audit')) $('btn-buka-audit').addEventListener('click', bukaModalAudit);
 if ($('btn-tutup-audit')) $('btn-tutup-audit').addEventListener('click', () => $('modal-audit').close());
+if ($('btn-hapus-semua-audit')) $('btn-hapus-semua-audit').addEventListener('click', hapusSemuaAudit);
+if ($('tabel-audit')) {
+  $('tabel-audit').addEventListener('click', e => {
+    const b = e.target.closest('button[data-hapus-audit-id]');
+    if (b) hapusSatuAudit(b.dataset.hapusAuditId);
+  });
+}
