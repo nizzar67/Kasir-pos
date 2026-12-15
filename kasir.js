@@ -42,6 +42,8 @@ function ubahQty(id, delta) {
 
 function renderKeranjang() {
   totalBelanja = keranjang.reduce((s, k) => s + k.harga_jual * k.qty, 0);
+  const totalQty = keranjang.reduce((s, k) => s + k.qty, 0);
+
   $('list-keranjang').innerHTML = keranjang.length
     ? keranjang.map(k => `<li>
         <span class="n">${esc(k.nama_barang)}</span>
@@ -55,6 +57,14 @@ function renderKeranjang() {
     : '<li class="kosong" style="display:block">Ketuk produk atau scan barcode untuk menambahkannya.</li>';
   $('label-total').textContent = rp(totalBelanja);
   $('btn-kosongkan').hidden = !keranjang.length;
+
+  // Update Bar Keranjang Melayang di HP
+  const mcb = $('mobile-cart-bar');
+  if (mcb) {
+    mcb.hidden = keranjang.length === 0;
+    $('mcb-qty').textContent = `${totalQty} item dipilih`;
+    $('mcb-total').textContent = rp(totalBelanja);
+  }
 
   if (metodeBayarAktif !== 'Tunai') {
     $('input-bayar').value = totalBelanja;
@@ -179,7 +189,6 @@ $('cari').addEventListener('keydown', e => {
   const kodeScan = $('cari').value.trim().toLowerCase();
   if (!kodeScan) return;
 
-  // Cari kecocokan kode barang persis (untuk barcode scanner)
   const cocokPersis = daftarProduk.find(p => p.kode_barang.toLowerCase() === kodeScan);
   if (cocokPersis) {
     tambahKeKeranjang(cocokPersis.id);
@@ -189,7 +198,6 @@ $('cari').addEventListener('keydown', e => {
     return;
   }
 
-  // Jika hasil pencarian hanya 1 barang, langsung masukkan ke keranjang
   const hasilFilter = daftarProduk.filter(p =>
     p.nama_barang.toLowerCase().includes(kodeScan) ||
     p.kode_barang.toLowerCase().includes(kodeScan)
@@ -234,3 +242,8 @@ $('btn-kosongkan').addEventListener('click', () => {
   pilihMetodeBayar('Tunai');
   renderKeranjang();
 });
+if ($('btn-ke-keranjang')) {
+  $('btn-ke-keranjang').addEventListener('click', () => {
+    document.querySelector('.cart').scrollIntoView({ behavior: 'smooth' });
+  });
+}
