@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Kasir POS</title>
+<title>Kasir POS - d'Drinks.id</title>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#0f766e">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -18,7 +18,7 @@
 <!-- 1. HALAMAN LOGIN -->
 <div class="login-wrap" id="view-login">
   <form class="login-card" id="form-login">
-    <h1>Login Kasir</h1>
+    <h1>d'Drinks.id</h1>
     <p>Masukkan username dan sandi yang diberikan Admin.</p>
 
     <div class="login-field">
@@ -39,9 +39,15 @@
 <!-- 2. HALAMAN UTAMA KASIR -->
 <div id="view-kasir" hidden>
   <header class="topbar">
-    <div class="user-info">
-      <span id="ui-nama-user">Pengguna</span>
-      <span class="role-badge" id="ui-role-badge">Role</span>
+    <div class="brand-area">
+      <div class="store-brand">
+        <div class="store-name">d'Drinks.id</div>
+        <div class="store-addr">Jl. Raya Sumberwudi-Karanggeneng Lamongan</div>
+      </div>
+      <div class="user-info">
+        <span id="ui-nama-user">Pengguna</span>
+        <span class="role-badge" id="ui-role-badge">Role</span>
+      </div>
     </div>
     <div class="top-actions">
       <button class="btn-outline" id="btn-buka-riwayat" type="button">Riwayat & Laporan</button>
