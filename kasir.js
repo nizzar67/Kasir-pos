@@ -172,7 +172,9 @@ async function prosesBayar() {
         kasir_nama: namaKasir,
         metode_bayar: metode,
         kode_promo: kodePromoDipakai,
-        diskon_total: diskonTotal
+        diskon_total: diskonTotal,
+        status: 'selesai',
+        shift_id: shiftAktif ? shiftAktif.id : null
       }])
       .select().single();
     if (error) throw error;
@@ -180,6 +182,7 @@ async function prosesBayar() {
     for (const item of keranjang) {
       const produkTerkini = daftarProduk.find(p => p.id === item.id);
       const stokAwal = produkTerkini ? produkTerkini.stok : item.stok;
+      const stokBaru = Math.max(0, stokAwal - item.qty);
       const hargaSatuanFinal = getHargaEfektif(item);
 
       const d = await db.from('transaksi_detail').insert([{
@@ -191,8 +194,10 @@ async function prosesBayar() {
       }]);
       if (d.error) throw d.error;
 
-      const u = await db.from('produk').update({ stok: Math.max(0, stokAwal - item.qty) }).eq('id', item.id);
+      const u = await db.from('produk').update({ stok: stokBaru }).eq('id', item.id);
       if (u.error) throw u.error;
+
+      await catatStokLog(item.id, item.nama_barang, 'penjualan', -item.qty, stokAwal, stokBaru, `Penjualan ${noInvoice}`);
     }
   } catch (e) {
     toast('Transaksi gagal disimpan: ' + e.message);
