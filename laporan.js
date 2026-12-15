@@ -22,11 +22,43 @@ function tampilkanDialogStruk(data) {
     `<div class="row" style="margin-top:8px;padding-top:8px;border-top:1px dashed var(--line);font-weight:800"><span>Total</span><span>${rp(data.total)}</span></div>` +
     infoBayarHtml;
 
+  if ($('s-wa-nomor')) $('s-wa-nomor').value = '';
   $('struk').showModal();
+}
+
+function kirimStrukWhatsApp() {
+  if (!dataStrukAktif) return;
+  const d = dataStrukAktif;
+  let hp = ($('s-wa-nomor').value || '').replace(/\D/g, '');
+  if (!hp) return alert('Masukkan nomor WhatsApp pembeli terlebih dahulu (contoh: 08123456789)');
+  if (hp.startsWith('0')) hp = '62' + hp.slice(1);
+
+  const barisItem = d.rincian.map(i => `• ${i.nama} (${i.qty}x ${rp(i.harga)}) = ${rp(i.sub)}`).join('\n');
+  const barisPromo = d.kodePromo ? `\nPromo (${d.kodePromo}): -${rp(d.diskonTotal || 0)}` : '';
+  const barisBayar = d.metode === 'Tunai'
+    ? `\nTunai: ${rp(d.bayar)}\nKembalian: ${rp(d.kembalian)}`
+    : `\nMetode: ${d.metode} (LUNAS)`;
+
+  const pesan =
+`*${NAMA_TOKO}*
+${ALAMAT_TOKO}
+--------------------------------
+No: ${d.noInvoice}
+Tgl: ${d.tanggal}
+Kasir: ${d.kasir}
+--------------------------------
+${barisItem}
+--------------------------------${barisPromo}
+*TOTAL: ${rp(d.total)}*${barisBayar}
+--------------------------------
+Terima kasih sudah berbelanja!`;
+
+  window.open(`https://wa.me/${hp}?text=${encodeURIComponent(pesan)}`, '_blank');
 }
 
 function cetakStrukThermal() {
   if (!dataStrukAktif) return;
+  document.body.classList.remove('printing-report');
   const d = dataStrukAktif;
 
   const promoStruk = d.kodePromo
@@ -81,9 +113,9 @@ async function bukaModalRiwayat() {
   const { data, error } = await db
     .from('transaksi')
     .select(`
-      id, no_invoice, total_harga, bayar, kembalian, kasir_nama, metode_bayar, kode_promo, diskon_total, created_at,
+      id, no_invoice, total_harga, bayar, kembalian, kasir_nama, metode_bayar, kode_promo, diskon_total, status, void_alasan, void_oleh, created_at,
       transaksi_detail (
-        qty, harga_satuan, subtotal,
+        produk_id, qty, harga_satuan, subtotal,
         produk ( id, nama_barang, harga_modal )
       )
     `)
@@ -99,21 +131,24 @@ async function bukaModalRiwayat() {
   renderLaporan();
 }
 
+function getTransaksiTerfilter() {
+  const mode = $('filter-periode').value;
+  const tglWIB = $('filter-tgl').value;
+  const blnWIB = $('filter-bulan').value;
+
+  return semuaTransaksi.filter(t => {
+    if (mode === 'harian' && tglWIB) return getTanggalWIB(t.created_at) === tglWIB;
+    if (mode === 'bulanan' && blnWIB) return getBulanWIB(t.created_at) === blnWIB;
+    return true;
+  });
+}
+
 function renderLaporan() {
   const admin = isAdmin();
   const mode = $('filter-periode').value;
   const tglWIB = $('filter-tgl').value;
   const blnWIB = $('filter-bulan').value;
-
-  const list = semuaTransaksi.filter(t => {
-    if (mode === 'harian' && tglWIB) {
-      return getTanggalWIB(t.created_at) === tglWIB;
-    }
-    if (mode === 'bulanan' && blnWIB) {
-      return getBulanWIB(t.created_at) === blnWIB;
-    }
-    return true;
-  });
+  const list = getTransaksiTerfilter();
 
   if (mode === 'harian') {
     $('lap-subjudul').textContent = `Laporan Harian WIB (${tglWIB || 'Hari ini'})`;
@@ -123,6 +158,8 @@ function renderLaporan() {
     $('lap-subjudul').textContent = 'Semua Riwayat Transaksi (Zona Waktu WIB)';
   }
 
+  let jumlahSah = 0;
+  let jumlahVoid = 0;
   let totalOmzet = 0;
   let totalTunai = 0;
   let totalQris = 0;
@@ -130,6 +167,11 @@ function renderLaporan() {
   const rekapProduk = {};
 
   list.forEach(t => {
+    if (t.status === 'void') {
+      jumlahVoid++;
+      return; // Transaksi void tidak dihitung ke omzet/profit
+    }
+    jumlahSah++;
     const omzetTrx = Number(t.total_harga) || 0;
     totalOmzet += omzetTrx;
     if ((t.metode_bayar || 'Tunai') === 'QRIS') totalQris += omzetTrx;
@@ -156,7 +198,8 @@ function renderLaporan() {
     totalProfit += (omzetTrx - modalTrx);
   });
 
-  $('stat-trx').textContent = list.length;
+  $('stat-trx').textContent = jumlahSah;
+  $('stat-void-count').textContent = `${jumlahVoid} dibatalkan (void)`;
   $('stat-omzet').textContent = rp(totalOmzet);
   $('stat-rincian-bayar').textContent = `Tunai ${rp(totalTunai)} • QRIS ${rp(totalQris)}`;
 
@@ -172,7 +215,7 @@ function renderLaporan() {
       $('stat-terlaris-qty').textContent = '0 terjual';
     }
 
-    renderGrafikPenjualan(list, mode);
+    renderGrafikPenjualan(list.filter(t => t.status !== 'void'), mode);
     renderTabelProdukTerjual(produkUrut);
   }
 
@@ -185,25 +228,30 @@ function renderLaporan() {
   tbody.innerHTML = list.map(t => {
     const waktuWIB = formatWaktuWIB(t.created_at);
     const metode = t.metode_bayar || 'Tunai';
+    const isVoid = t.status === 'void';
     let modalTrx = 0;
     (t.transaksi_detail || []).forEach(d => {
       modalTrx += (d.produk ? Number(d.produk.harga_modal) || 0 : 0) * (Number(d.qty) || 0);
     });
-    const profitTrx = Number(t.total_harga) - modalTrx;
+    const profitTrx = isVoid ? 0 : (Number(t.total_harga) - modalTrx);
     const tagPromo = t.kode_promo ? ` <span class="pay-tag">${esc(t.kode_promo)}</span>` : '';
+    const tagVoid = isVoid ? ` <span class="void-tag">VOID</span>` : '';
+    const infoVoid = isVoid && t.void_alasan ? `<br><small style="color:var(--danger)">Alasan: ${esc(t.void_alasan)} (${esc(t.void_oleh || '')})</small>` : '';
 
     return `
-      <tr>
+      <tr class="${isVoid ? 'row-void' : ''}">
         <td>
           <strong>${esc(t.no_invoice)}</strong><br>
           <span style="color:var(--muted);font-size:12px">${waktuWIB} • ${esc(t.kasir_nama || 'Kasir')}</span>
+          ${infoVoid}
         </td>
-        <td><span class="pay-tag">${esc(metode)}</span>${tagPromo}</td>
-        <td><strong>${rp(t.total_harga)}</strong></td>
+        <td><span class="pay-tag">${esc(metode)}</span>${tagPromo}${tagVoid}</td>
+        <td><strong>${isVoid ? `<s>${rp(t.total_harga)}</s>` : rp(t.total_harga)}</strong></td>
         ${admin ? `<td style="font-weight:700">${rp(profitTrx)}</td>` : ''}
         <td>
           <div class="act-btns">
             <button type="button" class="btn-edit" data-cetak-id="${esc(t.id)}">Struk</button>
+            ${!isVoid ? `<button type="button" class="btn-void" data-void-id="${esc(t.id)}">Void</button>` : ''}
             ${admin ? `<button type="button" class="btn-del" data-hapus-trx-id="${esc(t.id)}">Hapus</button>` : ''}
           </div>
         </td>
@@ -234,14 +282,11 @@ function renderGrafikPenjualan(list, mode) {
   const ctx = $('grafik-penjualan');
   if (!ctx) return;
 
-  if (chartPenjualan) {
-    chartPenjualan.destroy();
-  }
+  if (chartPenjualan) chartPenjualan.destroy();
 
   const mapData = {};
   if (mode === 'harian') {
     $('chart-judul').textContent = 'Grafik Omzet per Jam (WIB)';
-    // Siapkan slot jam operasional 08:00 s/d 22:00 WIB agar grafik proporsional
     for (let h = 8; h <= 22; h++) {
       const jamSlot = String(h).padStart(2, '0') + ':00';
       mapData[jamSlot] = 0;
@@ -251,7 +296,6 @@ function renderGrafikPenjualan(list, mode) {
       const jam = `${p.hour}:00`;
       mapData[jam] = (mapData[jam] || 0) + Number(t.total_harga);
     });
-    // Urutkan jam dari pagi ke malam
     const sortedKeys = Object.keys(mapData).sort();
     const sortedMap = {};
     sortedKeys.forEach(k => { sortedMap[k + ' WIB'] = mapData[k]; });
@@ -266,16 +310,13 @@ function renderGrafikPenjualan(list, mode) {
     });
   }
 
-  const labels = Object.keys(mapData);
-  const values = Object.values(mapData);
-
   chartPenjualan = new Chart(ctx, {
     type: 'bar',
     data: {
-      labels: labels.length ? labels : ['Belum ada data'],
+      labels: Object.keys(mapData),
       datasets: [{
         label: 'Omzet (Rp)',
-        data: values.length ? values : [0],
+        data: Object.values(mapData),
         backgroundColor: '#111111',
         borderRadius: 6
       }]
@@ -287,9 +328,7 @@ function renderGrafikPenjualan(list, mode) {
       scales: {
         y: {
           beginAtZero: true,
-          ticks: {
-            callback: v => 'Rp ' + Number(v).toLocaleString('id-ID')
-          }
+          ticks: { callback: v => 'Rp ' + Number(v).toLocaleString('id-ID') }
         }
       }
     }
@@ -306,7 +345,7 @@ function bukaStrukDariRiwayat(id) {
     sub: d.subtotal
   }));
   tampilkanDialogStruk({
-    judul: 'Salinan Struk Transaksi',
+    judul: trx.status === 'void' ? 'Struk Transaksi (DIBATALKAN / VOID)' : 'Salinan Struk Transaksi',
     noInvoice: trx.no_invoice,
     tanggal: formatWaktuWIB(trx.created_at),
     kasir: trx.kasir_nama || 'Kasir',
@@ -320,23 +359,69 @@ function bukaStrukDariRiwayat(id) {
   });
 }
 
-// Hapus Satu Transaksi (Khusus Admin)
-async function hapusSatuTransaksi(id) {
-  if (!isAdmin()) {
-    alert('Akses ditolak: Khusus Admin');
-    return;
+// 1. FITUR VOID / RETUR TRANSAKSI (KEMBALIKAN STOK OTOMATIS)
+async function voidTransaksi(id) {
+  const trx = semuaTransaksi.find(t => String(t.id) === String(id));
+  if (!trx || trx.status === 'void') return;
+
+  const alasan = prompt(`Batalkan (Void) transaksi ${trx.no_invoice} (${rp(trx.total_harga)})?\nStok barang akan otomatis dikembalikan.\n\nMasukkan alasan pembatalan:`);
+  if (alasan === null) return;
+  const alasanBersih = alasan.trim() || 'Salah input kasir';
+
+  try {
+    // Kembalikan stok tiap produk pada detail transaksi
+    for (const d of (trx.transaksi_detail || [])) {
+      const prodId = d.produk_id || (d.produk ? d.produk.id : null);
+      if (!prodId) continue;
+
+      const { data: prodDb } = await db.from('produk').select('id, nama_barang, stok').eq('id', prodId).single();
+      if (prodDb) {
+        const stokSebelum = Number(prodDb.stok) || 0;
+        const stokSesudah = stokSebelum + Number(d.qty);
+        await db.from('produk').update({ stok: stokSesudah }).eq('id', prodDb.id);
+        await catatStokLog(prodDb.id, prodDb.nama_barang, 'void', Number(d.qty), stokSebelum, stokSesudah, `Void ${trx.no_invoice}: ${alasanBersih}`);
+      }
+    }
+
+    const { error } = await db
+      .from('transaksi')
+      .update({
+        status: 'void',
+        void_alasan: alasanBersih,
+        void_oleh: namaUserAktif(),
+        void_at: new Date().toISOString()
+      })
+      .eq('id', trx.id);
+
+    if (error) throw error;
+
+    await catatAudit('VOID_TRANSAKSI', `Void ${trx.no_invoice} (${rp(trx.total_harga)}) - Alasan: ${alasanBersih}`);
+
+    trx.status = 'void';
+    trx.void_alasan = alasanBersih;
+    trx.void_oleh = namaUserAktif();
+    renderLaporan();
+    loadProduk();
+    alert(`Transaksi ${trx.no_invoice} berhasil di-Void dan stok barang telah dikembalikan.`);
+  } catch (e) {
+    alert('Gagal melakukan void transaksi: ' + e.message);
   }
+}
+
+// 2. HAPUS SATU TRANSAKSI (KHUSUS ADMIN)
+async function hapusSatuTransaksi(id) {
+  if (!isAdmin()) return alert('Akses ditolak: Khusus Admin');
   const trx = semuaTransaksi.find(t => String(t.id) === String(id));
   if (!trx) return;
 
-  const setuju = confirm(`Hapus transaksi ${trx.no_invoice} (${rp(trx.total_harga)})?\nPerhitungan omzet & profit akan langsung diperbarui.`);
-  if (!setuju) return;
+  if (!confirm(`Hapus permanen transaksi ${trx.no_invoice} (${rp(trx.total_harga)})?`)) return;
 
   try {
     await db.from('transaksi_detail').delete().eq('transaksi_id', trx.id);
     const { error } = await db.from('transaksi').delete().eq('id', trx.id);
     if (error) throw error;
 
+    await catatAudit('HAPUS_TRANSAKSI', `Menghapus permanen invoice ${trx.no_invoice} senilai ${rp(trx.total_harga)}`);
     semuaTransaksi = semuaTransaksi.filter(t => String(t.id) !== String(trx.id));
     renderLaporan();
     alert('Transaksi berhasil dihapus.');
@@ -345,19 +430,12 @@ async function hapusSatuTransaksi(id) {
   }
 }
 
-// Hapus Semua Riwayat Transaksi / Reset dari Awal (Khusus Admin)
+// 3. HAPUS SEMUA RIWAYAT / RESET DARI AWAL (KHUSUS ADMIN)
 async function hapusSemuaTransaksi() {
-  if (!isAdmin()) {
-    alert('Akses ditolak: Khusus Admin');
-    return;
-  }
-  if (!semuaTransaksi.length) {
-    alert('Riwayat transaksi sudah kosong.');
-    return;
-  }
+  if (!isAdmin()) return alert('Akses ditolak: Khusus Admin');
+  if (!semuaTransaksi.length) return alert('Riwayat transaksi sudah kosong.');
 
-  const konfirmasi1 = confirm('PERINGATAN: Semua data riwayat transaksi, omzet, profit, dan grafik penjualan akan dihapus permanen agar perhitungan dimulai dari 0.\n\nLanjutkan?');
-  if (!konfirmasi1) return;
+  if (!confirm('PERINGATAN: Semua riwayat transaksi akan dihapus permanen agar perhitungan dimulai dari 0.\n\nLanjutkan?')) return;
 
   const btn = $('btn-reset-laporan');
   btn.disabled = true;
@@ -371,6 +449,7 @@ async function hapusSemuaTransaksi() {
     const { error: errTrx } = await db.from('transaksi').delete().in('id', ids);
     if (errTrx) throw errTrx;
 
+    await catatAudit('RESET_LAPORAN', `Mereset seluruh riwayat transaksi (${ids.length} transaksi dihapus)`);
     semuaTransaksi = [];
     renderLaporan();
     alert('Seluruh riwayat transaksi berhasil dihapus dan direset ke 0.');
@@ -378,18 +457,100 @@ async function hapusSemuaTransaksi() {
     alert('Gagal mereset laporan: ' + e.message);
   } finally {
     btn.disabled = false;
-    btn.textContent = 'Hapus Semua Riwayat';
+    btn.textContent = 'Reset Semua';
   }
 }
 
-// Event Listener Laporan & Struk
+// 4. EKSPOR LAPORAN KE EXCEL (.CSV)
+function exportLaporanExcel() {
+  const list = getTransaksiTerfilter();
+  if (!list.length) return alert('Tidak ada data transaksi untuk diekspor.');
+
+  const header = ['No Invoice', 'Waktu (WIB)', 'Kasir', 'Metode', 'Kode Promo', 'Diskon', 'Total', 'Status', 'Alasan Void'];
+  const rows = list.map(t => [
+    t.no_invoice,
+    formatWaktuWIB(t.created_at),
+    t.kasir_nama || 'Kasir',
+    t.metode_bayar || 'Tunai',
+    t.kode_promo || '-',
+    Number(t.diskon_total) || 0,
+    Number(t.total_harga) || 0,
+    (t.status || 'selesai').toUpperCase(),
+    t.void_alasan || '-'
+  ]);
+
+  const csvContent = '\uFEFF' + [header, ...rows]
+    .map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(','))
+    .join('\n');
+
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `Laporan_${NAMA_TOKO.replace(/[^a-zA-Z0-9]/g, '')}_${getTanggalWIB()}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+// 5. CETAK LAPORAN HARIAN / SIMPAN KE PDF
+function cetakLaporanPDF() {
+  const list = getTransaksiTerfilter();
+  const judulPeriode = $('lap-subjudul').textContent;
+  const omzetTxt = $('stat-omzet').textContent;
+  const rincianTxt = $('stat-rincian-bayar').textContent;
+  const profitTxt = isAdmin() ? ` | Profit: ${$('stat-profit').textContent}` : '';
+
+  $('print-report-area').innerHTML = `
+    <div style="text-align:center;margin-bottom:12px">
+      <div style="font-size:18px;font-weight:800">${esc(NAMA_TOKO)}</div>
+      <div style="font-size:12px;color:#555">${esc(ALAMAT_TOKO)}</div>
+      <div style="font-size:14px;font-weight:700;margin-top:8px">${esc(judulPeriode)}</div>
+      <div style="font-size:11px;color:#666">Dicetak pada: ${formatWaktuWIB(new Date())}</div>
+    </div>
+    <div style="border:1px solid #333;padding:8px 12px;margin-bottom:10px;font-weight:700">
+      Total Omzet: ${esc(omzetTxt)} (${esc(rincianTxt)})${esc(profitTxt)}
+    </div>
+    <table class="rep-tbl">
+      <thead>
+        <tr>
+          <th>Waktu (WIB)</th>
+          <th>No Invoice</th>
+          <th>Kasir</th>
+          <th>Metode</th>
+          <th>Status</th>
+          <th>Total</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${list.map(t => `
+          <tr>
+            <td>${formatWaktuWIB(t.created_at)}</td>
+            <td>${esc(t.no_invoice)}</td>
+            <td>${esc(t.kasir_nama || '-')}</td>
+            <td>${esc(t.metode_bayar || 'Tunai')}</td>
+            <td>${(t.status || 'selesai').toUpperCase()}</td>
+            <td>${rp(t.total_harga)}</td>
+          </tr>
+        `).join('')}
+      </tbody>
+    </table>
+  `;
+
+  document.body.classList.add('printing-report');
+  window.print();
+  setTimeout(() => document.body.classList.remove('printing-report'), 500);
+}
+
+// Event Listener Laporan, Void, Export & Struk
 $('s-tutup').addEventListener('click', () => $('struk').close());
 $('s-cetak').addEventListener('click', cetakStrukThermal);
+if ($('s-kirim-wa')) $('s-kirim-wa').addEventListener('click', kirimStrukWhatsApp);
 $('btn-buka-riwayat').addEventListener('click', bukaModalRiwayat);
 $('btn-tutup-riwayat').addEventListener('click', () => $('modal-riwayat').close());
-if ($('btn-reset-laporan')) {
-  $('btn-reset-laporan').addEventListener('click', hapusSemuaTransaksi);
-}
+if ($('btn-reset-laporan')) $('btn-reset-laporan').addEventListener('click', hapusSemuaTransaksi);
+if ($('btn-export-excel')) $('btn-export-excel').addEventListener('click', exportLaporanExcel);
+if ($('btn-cetak-laporan')) $('btn-cetak-laporan').addEventListener('click', cetakLaporanPDF);
+
 $('filter-periode').addEventListener('change', () => {
   const mode = $('filter-periode').value;
   $('filter-tgl').hidden = mode !== 'harian';
@@ -402,6 +563,11 @@ $('tabel-riwayat').addEventListener('click', e => {
   const btnCetak = e.target.closest('button[data-cetak-id]');
   if (btnCetak) {
     bukaStrukDariRiwayat(btnCetak.dataset.cetakId);
+    return;
+  }
+  const btnVoid = e.target.closest('button[data-void-id]');
+  if (btnVoid) {
+    voidTransaksi(btnVoid.dataset.voidId);
     return;
   }
   const btnHapus = e.target.closest('button[data-hapus-trx-id]');
