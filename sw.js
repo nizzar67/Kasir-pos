@@ -1,14 +1,14 @@
-const CACHE_NAME = 'kasir-pos-v1';
+const CACHE_NAME = 'kasir-pos-v2';
 const ASSETS = [
   './',
   './index.html',
   './style.css',
   './manifest.json',
-  './js/config.js',
-  './js/produk.js',
-  './js/kasir.js',
-  './js/laporan.js',
-  './js/auth.js'
+  './config.js',
+  './produk.js',
+  './kasir.js',
+  './laporan.js',
+  './auth.js'
 ];
 
 self.addEventListener('install', event => {
