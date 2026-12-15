@@ -87,6 +87,15 @@
       </div>
     </section>
   </div>
+
+  <!-- BAR KERANJANG MELAYANG (KHUSUS LAYAR HP) -->
+  <div class="mobile-cart-bar" id="mobile-cart-bar" hidden>
+    <div>
+      <div class="mcb-qty" id="mcb-qty">0 item</div>
+      <div class="mcb-total" id="mcb-total">Rp 0</div>
+    </div>
+    <button type="button" class="mcb-btn" id="btn-ke-keranjang">Lihat Keranjang ↓</button>
+  </div>
 </div>
 
 <!-- DIALOG STRUK PEMBAYARAN & CETAK ULANG -->
@@ -196,6 +205,19 @@
 
   <form id="form-produk" class="form-grid">
     <input type="hidden" id="f-id">
+    <input type="hidden" id="f-foto-lama">
+
+    <div class="form-full">
+      <label for="f-foto">Foto Produk (Opsional — Kamera / Galeri)</label>
+      <div class="foto-upload-wrap">
+        <img id="f-preview" src="" alt="Pratinjau" hidden>
+        <div style="flex:1;min-width:0">
+          <input class="inp" id="f-foto" type="file" accept="image/*" style="margin-top:0;padding:7px">
+          <button type="button" class="btn-mini" id="btn-hapus-foto" hidden style="margin-top:6px;color:var(--danger)">Hapus Foto</button>
+        </div>
+      </div>
+    </div>
+
     <div>
       <label for="f-kode">Kode Barang / Barcode *</label>
       <div class="kode-wrap">
@@ -299,7 +321,7 @@
 
 <div class="toast" id="toast" role="status" hidden></div>
 
-<!-- URUTAN PEMANGGILAN SCRIPT MODULAR -->
+<!-- URUTAN PEMANGGILAN SCRIPT -->
 <script src="config.js"></script>
 <script src="produk.js"></script>
 <script src="kasir.js"></script>
