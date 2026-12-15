@@ -203,8 +203,8 @@ function renderLaporan() {
         ${admin ? `<td style="font-weight:700">${rp(profitTrx)}</td>` : ''}
         <td>
           <div class="act-btns">
-            <button type="button" class="btn-edit" data-cetak-id="${t.id}">Struk</button>
-            ${admin ? `<button type="button" class="btn-del" data-hapus-trx-id="${t.id}">Hapus</button>` : ''}
+            <button type="button" class="btn-edit" data-cetak-id="${esc(t.id)}">Struk</button>
+            ${admin ? `<button type="button" class="btn-del" data-hapus-trx-id="${esc(t.id)}">Hapus</button>` : ''}
           </div>
         </td>
       </tr>
@@ -241,11 +241,22 @@ function renderGrafikPenjualan(list, mode) {
   const mapData = {};
   if (mode === 'harian') {
     $('chart-judul').textContent = 'Grafik Omzet per Jam (WIB)';
-    list.slice().reverse().forEach(t => {
+    // Siapkan slot jam operasional 08:00 s/d 22:00 WIB agar grafik proporsional
+    for (let h = 8; h <= 22; h++) {
+      const jamSlot = String(h).padStart(2, '0') + ':00';
+      mapData[jamSlot] = 0;
+    }
+    list.forEach(t => {
       const p = getBagianWIB(t.created_at);
-      const jam = `${p.hour}:00 WIB`;
+      const jam = `${p.hour}:00`;
       mapData[jam] = (mapData[jam] || 0) + Number(t.total_harga);
     });
+    // Urutkan jam dari pagi ke malam
+    const sortedKeys = Object.keys(mapData).sort();
+    const sortedMap = {};
+    sortedKeys.forEach(k => { sortedMap[k + ' WIB'] = mapData[k]; });
+    Object.keys(mapData).forEach(k => delete mapData[k]);
+    Object.assign(mapData, sortedMap);
   } else {
     $('chart-judul').textContent = 'Grafik Omzet per Tanggal (WIB)';
     list.slice().reverse().forEach(t => {
@@ -286,7 +297,7 @@ function renderGrafikPenjualan(list, mode) {
 }
 
 function bukaStrukDariRiwayat(id) {
-  const trx = semuaTransaksi.find(t => t.id === id);
+  const trx = semuaTransaksi.find(t => String(t.id) === String(id));
   if (!trx) return;
   const rincian = (trx.transaksi_detail || []).map(d => ({
     nama: d.produk ? d.produk.nama_barang : 'Produk',
@@ -311,25 +322,39 @@ function bukaStrukDariRiwayat(id) {
 
 // Hapus Satu Transaksi (Khusus Admin)
 async function hapusSatuTransaksi(id) {
-  if (!isAdmin()) return toast('Akses ditolak: Khusus Admin');
-  const trx = semuaTransaksi.find(t => t.id === id);
+  if (!isAdmin()) {
+    alert('Akses ditolak: Khusus Admin');
+    return;
+  }
+  const trx = semuaTransaksi.find(t => String(t.id) === String(id));
   if (!trx) return;
-  if (!confirm(`Hapus transaksi ${trx.no_invoice} (${rp(trx.total_harga)})? Perhitungan omzet & profit akan diperbarui.`)) return;
 
-  await db.from('transaksi_detail').delete().eq('transaksi_id', id);
-  const { error } = await db.from('transaksi').delete().eq('id', id);
+  const setuju = confirm(`Hapus transaksi ${trx.no_invoice} (${rp(trx.total_harga)})?\nPerhitungan omzet & profit akan langsung diperbarui.`);
+  if (!setuju) return;
 
-  if (error) return toast('Gagal menghapus transaksi: ' + error.message);
+  try {
+    await db.from('transaksi_detail').delete().eq('transaksi_id', trx.id);
+    const { error } = await db.from('transaksi').delete().eq('id', trx.id);
+    if (error) throw error;
 
-  semuaTransaksi = semuaTransaksi.filter(t => t.id !== id);
-  renderLaporan();
-  toast('Transaksi dihapus');
+    semuaTransaksi = semuaTransaksi.filter(t => String(t.id) !== String(trx.id));
+    renderLaporan();
+    alert('Transaksi berhasil dihapus.');
+  } catch (e) {
+    alert('Gagal menghapus transaksi: ' + e.message);
+  }
 }
 
 // Hapus Semua Riwayat Transaksi / Reset dari Awal (Khusus Admin)
 async function hapusSemuaTransaksi() {
-  if (!isAdmin()) return toast('Akses ditolak: Khusus Admin');
-  if (!semuaTransaksi.length) return toast('Riwayat transaksi sudah kosong');
+  if (!isAdmin()) {
+    alert('Akses ditolak: Khusus Admin');
+    return;
+  }
+  if (!semuaTransaksi.length) {
+    alert('Riwayat transaksi sudah kosong.');
+    return;
+  }
 
   const konfirmasi1 = confirm('PERINGATAN: Semua data riwayat transaksi, omzet, profit, dan grafik penjualan akan dihapus permanen agar perhitungan dimulai dari 0.\n\nLanjutkan?');
   if (!konfirmasi1) return;
@@ -339,17 +364,18 @@ async function hapusSemuaTransaksi() {
   btn.textContent = 'Menghapus…';
 
   try {
-    const { error: errDetail } = await db.from('transaksi_detail').delete().gt('id', 0);
+    const ids = semuaTransaksi.map(t => t.id);
+    const { error: errDetail } = await db.from('transaksi_detail').delete().in('transaksi_id', ids);
     if (errDetail) throw errDetail;
 
-    const { error: errTrx } = await db.from('transaksi').delete().gt('id', 0);
+    const { error: errTrx } = await db.from('transaksi').delete().in('id', ids);
     if (errTrx) throw errTrx;
 
     semuaTransaksi = [];
     renderLaporan();
-    toast('Seluruh riwayat transaksi berhasil direset ke 0');
+    alert('Seluruh riwayat transaksi berhasil dihapus dan direset ke 0.');
   } catch (e) {
-    toast('Gagal mereset laporan: ' + e.message);
+    alert('Gagal mereset laporan: ' + e.message);
   } finally {
     btn.disabled = false;
     btn.textContent = 'Hapus Semua Riwayat';
@@ -375,11 +401,11 @@ $('filter-bulan').addEventListener('change', renderLaporan);
 $('tabel-riwayat').addEventListener('click', e => {
   const btnCetak = e.target.closest('button[data-cetak-id]');
   if (btnCetak) {
-    bukaStrukDariRiwayat(Number(btnCetak.dataset.cetak-id));
+    bukaStrukDariRiwayat(btnCetak.dataset.cetakId);
     return;
   }
   const btnHapus = e.target.closest('button[data-hapus-trx-id]');
   if (btnHapus) {
-    hapusSatuTransaksi(Number(btnHapus.dataset.hapusTrx-id));
+    hapusSatuTransaksi(btnHapus.dataset.hapusTrxId);
   }
 });
