@@ -51,6 +51,7 @@ h2{font-size:clamp(17px,2vw,18px)}
 .item:hover:not(:disabled){border-color:var(--accent)}
 .item:active:not(:disabled){background:var(--accent-soft);transform:scale(.98)}
 .item:disabled{opacity:.5;cursor:not-allowed}
+.item-img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:7px;background:var(--surface);border:1px solid var(--line);margin-bottom:2px}
 .item .kode{font-size:11px;color:var(--muted);font-weight:600}
 .item .nama{font-weight:700;line-height:1.25;word-break:break-word;font-size:14px}
 .item .harga{font-weight:800;color:var(--accent);margin-top:auto;font-size:15px}
@@ -124,6 +125,11 @@ dialog h2{margin-bottom:4px}
 .m-btn.active{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
 .pay-tag{display:inline-block;padding:2px 7px;border-radius:6px;font-size:11px;font-weight:700;background:var(--bg);border:1px solid var(--line);white-space:nowrap}
 
+/* UPLOAD FOTO DI FORM KELOLA */
+.foto-upload-wrap{display:flex;align-items:center;gap:12px;margin-top:4px}
+#f-preview{width:64px;height:64px;object-fit:cover;border-radius:10px;border:1px solid var(--line);background:var(--surface);flex-shrink:0}
+.tbl-thumb{width:38px;height:38px;object-fit:cover;border-radius:6px;border:1px solid var(--line);vertical-align:middle;margin-right:8px}
+
 /* FORM & TABEL MODAL ADMIN */
 .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0;background:var(--bg);padding:14px;border-radius:10px;border:1px solid var(--line)}
 .form-full{grid-column:1/-1}
@@ -187,8 +193,8 @@ table.tbl tr:last-child td{border-bottom:0}
    RESPONSIF HP / MOBILE (<= 600px)
    ========================================================= */
 @media (max-width:600px){
-  body{padding:10px 10px 84px} /* Ruang bawah untuk floating cart bar */
-  .inp,.search{font-size:16px} /* Cegah auto-zoom browser HP saat mengetik */
+  body{padding:10px 10px 84px}
+  .inp,.search{font-size:16px}
 
   .topbar{padding:10px 12px;gap:8px}
   .user-info{width:100%;justify-content:space-between}
