@@ -11,6 +11,8 @@ const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 // State Global
 let daftarProduk = [];
 let daftarAkun = [];
+let daftarPromo = [];
+let promoAktif = null;
 let keranjang = [];
 let totalBelanja = 0;
 let sedangProses = false;
