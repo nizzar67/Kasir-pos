@@ -214,7 +214,10 @@
     </div>
   </form>
 
-  <h3 style="font-size:15px;margin-top:16px">Riwayat Buka / Tutup Shift</h3>
+  <div class="head" style="margin-top:16px;margin-bottom:6px">
+    <h3 style="font-size:15px">Riwayat Buka / Tutup Shift</h3>
+    <button class="btn-danger-outline" id="btn-hapus-semua-shift" type="button" hidden style="padding:6px 11px;font-size:12px">Hapus Semua Riwayat</button>
+  </div>
   <div class="tbl-wrap">
     <table class="tbl">
       <thead>
@@ -224,6 +227,7 @@
           <th>Tunai Sistem</th>
           <th>Uang Fisik</th>
           <th>Selisih</th>
+          <th id="th-aksi-shift" hidden>Aksi</th>
         </tr>
       </thead>
       <tbody id="tabel-shift"></tbody>
@@ -284,7 +288,10 @@
     </div>
   </form>
 
-  <h3 style="font-size:15px;margin-top:16px">Jejak Pergerakan Stok Terbaru</h3>
+  <div class="head" style="margin-top:16px;margin-bottom:6px">
+    <h3 style="font-size:15px">Jejak Pergerakan Stok Terbaru</h3>
+    <button class="btn-danger-outline" id="btn-hapus-semua-stoklog" type="button" hidden style="padding:6px 11px;font-size:12px">Hapus Semua Riwayat</button>
+  </div>
   <div class="tbl-wrap">
     <table class="tbl">
       <thead>
@@ -295,6 +302,7 @@
           <th>Perubahan</th>
           <th>Stok Akhir</th>
           <th>Keterangan & Oleh</th>
+          <th id="th-aksi-stoklog" hidden>Aksi</th>
         </tr>
       </thead>
       <tbody id="tabel-stok-log"></tbody>
@@ -531,7 +539,10 @@
       <h2>Log Audit Aktivitas Sistem</h2>
       <div style="color:var(--muted);font-size:13px">Rekaman perubahan harga, void, hapus transaksi, dan shift</div>
     </div>
-    <button class="btn-outline" id="btn-tutup-audit" type="button">Tutup</button>
+    <div style="display:flex;gap:6px;flex-wrap:wrap">
+      <button class="btn-danger-outline" id="btn-hapus-semua-audit" type="button" style="padding:7px 12px;font-size:12px">Hapus Semua Riwayat</button>
+      <button class="btn-outline" id="btn-tutup-audit" type="button" style="padding:7px 12px;font-size:12px">Tutup</button>
+    </div>
   </div>
   <div class="tbl-wrap">
     <table class="tbl">
@@ -541,6 +552,7 @@
           <th>Aktivitas</th>
           <th>Keterangan Detail</th>
           <th>Pelaku</th>
+          <th>Aksi</th>
         </tr>
       </thead>
       <tbody id="tabel-audit"></tbody>
