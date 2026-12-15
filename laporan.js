@@ -1,232 +1,269 @@
-let chartInstance = null;
+let semuaTransaksi = [];
+let chartPenjualan = null;
 
 function tampilkanDialogStruk(data) {
   dataStrukAktif = data;
-  const metode = data.metode || 'Tunai';
-  $('s-judul').textContent = data.judul || 'Detail Struk';
-  $('s-inv').textContent = `${data.noInvoice} • ${data.tanggal}${data.kasir ? ' • Kasir: ' + data.kasir : ''}`;
+  $('s-judul').textContent = data.judul;
+  $('s-inv').textContent = `${data.noInvoice} • ${data.tanggal}`;
+
+  const infoPromoHtml = data.kodePromo
+    ? `<div class="row"><span>Promo (${esc(data.kodePromo)})</span><span>- ${rp(data.diskonTotal || 0)}</span></div>`
+    : '';
+
+  const infoBayarHtml = data.metode === 'Tunai'
+    ? `<div class="row"><span>Tunai</span><span>${rp(data.bayar)}</span></div>
+       <div class="row"><span>Kembalian</span><span>${rp(data.kembalian)}</span></div>`
+    : `<div class="row"><span>Metode</span><span><strong>${esc(data.metode)}</strong> (Lunas)</span></div>`;
+
   $('s-detail').innerHTML =
-    data.rincian.map(r => `<div class="row"><span>${esc(r.nama)} × ${r.qty}</span><span>${rp(r.sub)}</span></div>`).join('') +
-    `<div class="row" style="margin-top:8px;font-weight:800"><span>Total</span><span>${rp(data.total)}</span></div>
-     <div class="row"><span>Metode</span><span>${esc(metode)}</span></div>
-     <div class="row"><span>Bayar</span><span>${rp(data.bayar)}</span></div>
-     <div class="row" style="font-weight:800;color:var(--accent)"><span>Kembalian</span><span>${rp(data.kembalian)}</span></div>`;
+    `<div class="row" style="color:var(--muted);font-size:12px"><span>Kasir: ${esc(data.kasir || '-')}</span><span>${esc(data.metode || 'Tunai')}</span></div>` +
+    data.rincian.map(i => `<div class="row"><span>${esc(i.nama)} × ${i.qty}</span><span>${rp(i.sub)}</span></div>`).join('') +
+    infoPromoHtml +
+    `<div class="row" style="margin-top:8px;padding-top:8px;border-top:1px dashed var(--line);font-weight:800"><span>Total</span><span>${rp(data.total)}</span></div>` +
+    infoBayarHtml;
+
   $('struk').showModal();
 }
 
 function cetakStrukThermal() {
   if (!dataStrukAktif) return;
   const d = dataStrukAktif;
-  const metode = d.metode || 'Tunai';
+
+  const promoStruk = d.kodePromo
+    ? `<div class="p-row"><span>Promo (${esc(d.kodePromo)})</span><span>-${rp(d.diskonTotal || 0)}</span></div>`
+    : '';
+
+  const bayarStruk = d.metode === 'Tunai'
+    ? `<div class="p-row"><span>Tunai</span><span>${rp(d.bayar)}</span></div>
+       <div class="p-row"><span>Kembalian</span><span>${rp(d.kembalian)}</span></div>`
+    : `<div class="p-row"><span>Metode</span><span>${esc(d.metode)} (LUNAS)</span></div>`;
+
   $('print-area').innerHTML = `
     <div class="p-center p-bold" style="font-size:13px">${esc(NAMA_TOKO)}</div>
     <div class="p-center">${esc(ALAMAT_TOKO)}</div>
     <div class="p-line"></div>
     <div>No : ${esc(d.noInvoice)}</div>
     <div>Tgl: ${esc(d.tanggal)}</div>
-    ${d.kasir ? `<div>Ksr: ${esc(d.kasir)}</div>` : ''}
-    <div>Byr: ${esc(metode)}</div>
+    <div>Ksr: ${esc(d.kasir || '-')}</div>
     <div class="p-line"></div>
-    ${d.rincian.map(r => `
-      <div>${esc(r.nama)}</div>
-      <div class="p-row">
-        <span>${r.qty} x ${Number(r.harga).toLocaleString('id-ID')}</span>
-        <span>${Number(r.sub).toLocaleString('id-ID')}</span>
-      </div>
+    ${d.rincian.map(i => `
+      <div>${esc(i.nama)}</div>
+      <div class="p-row"><span>${i.qty} x ${rp(i.harga)}</span><span>${rp(i.sub)}</span></div>
     `).join('')}
     <div class="p-line"></div>
+    ${promoStruk}
     <div class="p-row p-bold"><span>TOTAL</span><span>${rp(d.total)}</span></div>
-    <div class="p-row"><span>BAYAR (${esc(metode)})</span><span>${rp(d.bayar)}</span></div>
-    <div class="p-row p-bold"><span>KEMBALI</span><span>${rp(d.kembalian)}</span></div>
+    ${bayarStruk}
     <div class="p-line"></div>
     <div class="p-center">Terima kasih atas kunjungan Anda</div>
   `;
   window.print();
 }
 
-async function loadRiwayat() {
-  const tbody = $('tabel-riwayat');
-  const tbodyProduk = $('tabel-produk-terjual');
-  tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--muted);padding:16px">Memuat data laporan…</td></tr>';
-  if (tbodyProduk) tbodyProduk.innerHTML = '';
+async function bukaModalRiwayat() {
+  const admin = isAdmin();
+  $('opt-bulanan').hidden = !admin;
+  $('box-stat-profit').hidden = !admin;
+  $('box-stat-terlaris').hidden = !admin;
+  $('admin-analytics').hidden = !admin;
+  $('th-profit').hidden = !admin;
 
-  const mode = $('filter-periode').value;
-  let query = db
+  // Set default tanggal & bulan sesuai WIB hari ini
+  $('filter-periode').value = 'harian';
+  $('filter-tgl').value = getTanggalWIB();
+  $('filter-bulan').value = getBulanWIB();
+  $('filter-tgl').hidden = false;
+  $('filter-bulan').hidden = true;
+
+  $('tabel-riwayat').innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--muted);padding:16px">Memuat data penjualan (WIB)…</td></tr>';
+  $('modal-riwayat').showModal();
+
+  const { data, error } = await db
     .from('transaksi')
     .select(`
-      id, no_invoice, total_harga, bayar, kembalian, tanggal, kasir_nama, metode_bayar,
+      id, no_invoice, total_harga, bayar, kembalian, kasir_nama, metode_bayar, kode_promo, diskon_total, created_at,
       transaksi_detail (
-        produk_id, qty, harga_satuan, subtotal,
-        produk ( nama_barang, harga_modal )
+        qty, harga_satuan, subtotal,
+        produk ( id, nama_barang, harga_modal )
       )
     `)
-    .order('tanggal', { ascending: false })
+    .order('created_at', { ascending: false })
     .limit(500);
 
-  if (mode === 'harian') {
-    const tglPilih = $('filter-tgl').value || new Date().toISOString().slice(0, 10);
-    const start = new Date(`${tglPilih}T00:00:00`);
-    const end = new Date(`${tglPilih}T23:59:59.999`);
-    query = query.gte('tanggal', start.toISOString()).lte('tanggal', end.toISOString());
-    $('lap-subjudul').textContent = 'Laporan Harian • ' + new Date(tglPilih).toLocaleDateString('id-ID', { dateStyle: 'full' });
-  } else if (mode === 'bulanan') {
-    const blnPilih = $('filter-bulan').value || new Date().toISOString().slice(0, 7);
-    const [thn, bln] = blnPilih.split('-').map(Number);
-    const start = new Date(thn, bln - 1, 1, 0, 0, 0);
-    const end = new Date(thn, bln, 0, 23, 59, 59, 999);
-    query = query.gte('tanggal', start.toISOString()).lte('tanggal', end.toISOString());
-    $('lap-subjudul').textContent = 'Laporan Bulanan • ' + start.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
-  } else {
-    $('lap-subjudul').textContent = 'Seluruh riwayat transaksi tersimpan';
-  }
-
-  const { data, error } = await query;
   if (error) {
-    tbody.innerHTML = `<tr><td colspan="5" style="color:var(--danger);padding:14px">Gagal memuat laporan: ${esc(error.message)}</td></tr>`;
+    $('tabel-riwayat').innerHTML = `<tr><td colspan="5" style="color:var(--danger);padding:12px">Gagal memuat riwayat: ${esc(error.message)}</td></tr>`;
     return;
   }
 
-  $('admin-analytics').hidden = !isAdmin();
-  $('box-stat-terlaris').hidden = !isAdmin();
+  semuaTransaksi = data || [];
+  renderLaporan();
+}
 
-  if (!data.length) {
-    $('stat-trx').textContent = '0';
-    $('stat-omzet').textContent = 'Rp 0';
-    $('stat-rincian-bayar').textContent = 'Tunai Rp 0 • QRIS Rp 0';
-    $('stat-profit').textContent = 'Rp 0';
-    $('stat-terlaris').textContent = '-';
-    $('stat-terlaris-qty').textContent = 'Belum ada penjualan';
-    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--muted);padding:20px">Belum ada transaksi pada periode ini.</td></tr>';
-    if (tbodyProduk) tbodyProduk.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--muted);padding:16px">Belum ada produk terjual.</td></tr>';
-    if (chartInstance) { chartInstance.destroy(); chartInstance = null; }
-    return;
+function renderLaporan() {
+  const admin = isAdmin();
+  const mode = $('filter-periode').value;
+  const tglWIB = $('filter-tgl').value;
+  const blnWIB = $('filter-bulan').value;
+
+  const list = semuaTransaksi.filter(t => {
+    if (mode === 'harian' && tglWIB) {
+      return getTanggalWIB(t.created_at) === tglWIB;
+    }
+    if (mode === 'bulanan' && blnWIB) {
+      return getBulanWIB(t.created_at) === blnWIB;
+    }
+    return true;
+  });
+
+  if (mode === 'harian') {
+    $('lap-subjudul').textContent = `Laporan Harian WIB (${tglWIB || 'Hari ini'})`;
+  } else if (mode === 'bulanan') {
+    $('lap-subjudul').textContent = `Laporan Bulanan WIB (${blnWIB || 'Bulan ini'})`;
+  } else {
+    $('lap-subjudul').textContent = 'Semua Riwayat Transaksi (Zona Waktu WIB)';
   }
-
-  window._cacheRiwayat = data;
 
   let totalOmzet = 0;
   let totalTunai = 0;
-  let totalNonTunai = 0;
+  let totalQris = 0;
   let totalProfit = 0;
   const rekapProduk = {};
-  const omzetPerTanggal = {};
 
-  tbody.innerHTML = data.map((trx, idx) => {
-    const omzetTrx = Number(trx.total_harga) || 0;
-    const metode = trx.metode_bayar || 'Tunai';
+  list.forEach(t => {
+    const omzetTrx = Number(t.total_harga) || 0;
     totalOmzet += omzetTrx;
-    if (metode === 'Tunai') totalTunai += omzetTrx;
-    else totalNonTunai += omzetTrx;
+    if ((t.metode_bayar || 'Tunai') === 'QRIS') totalQris += omzetTrx;
+    else totalTunai += omzetTrx;
 
-    const tglKey = new Date(trx.tanggal).toLocaleDateString('id-ID', { day: '2-digit', month: 'short' });
-    omzetPerTanggal[tglKey] = (omzetPerTanggal[tglKey] || 0) + omzetTrx;
+    let modalTrx = 0;
+    (t.transaksi_detail || []).forEach(d => {
+      const nama = d.produk ? d.produk.nama_barang : 'Produk Terhapus';
+      const modalSatuan = d.produk ? Number(d.produk.harga_modal) || 0 : 0;
+      const qty = Number(d.qty) || 0;
+      const sub = Number(d.subtotal) || 0;
+      const profitItem = sub - (modalSatuan * qty);
 
-    const profitTrx = (trx.transaksi_detail || []).reduce((acc, item) => {
-      const namaBrg = item.produk ? item.produk.nama_barang : 'Produk Terhapus';
-      const modal = item.produk ? Number(item.produk.harga_modal) || 0 : 0;
-      const qtyItem = Number(item.qty) || 0;
-      const subItem = Number(item.subtotal) || 0;
-      const profitItem = (Number(item.harga_satuan) - modal) * qtyItem;
+      modalTrx += modalSatuan * qty;
 
-      if (!rekapProduk[namaBrg]) {
-        rekapProduk[namaBrg] = { nama: namaBrg, qty: 0, omzet: 0, profit: 0 };
+      if (!rekapProduk[nama]) {
+        rekapProduk[nama] = { nama, qty: 0, omzet: 0, profit: 0 };
       }
-      rekapProduk[namaBrg].qty += qtyItem;
-      rekapProduk[namaBrg].omzet += subItem;
-      rekapProduk[namaBrg].profit += profitItem;
+      rekapProduk[nama].qty += qty;
+      rekapProduk[nama].omzet += sub;
+      rekapProduk[nama].profit += profitItem;
+    });
 
-      return acc + profitItem;
-    }, 0);
+    totalProfit += (omzetTrx - modalTrx);
+  });
 
-    totalProfit += profitTrx;
-    const waktu = new Date(trx.tanggal).toLocaleString('id-ID', { dateStyle: 'short', timeStyle: 'short' });
-    const kasirLabel = trx.kasir_nama ? ` • Kasir: ${esc(trx.kasir_nama)}` : '';
+  $('stat-trx').textContent = list.length;
+  $('stat-omzet').textContent = rp(totalOmzet);
+  $('stat-rincian-bayar').textContent = `Tunai ${rp(totalTunai)} • QRIS ${rp(totalQris)}`;
+
+  const produkUrut = Object.values(rekapProduk).sort((a, b) => b.qty - a.qty);
+
+  if (admin) {
+    $('stat-profit').textContent = rp(totalProfit);
+    if (produkUrut.length > 0) {
+      $('stat-terlaris').textContent = produkUrut[0].nama;
+      $('stat-terlaris-qty').textContent = `${produkUrut[0].qty} terjual (${rp(produkUrut[0].omzet)})`;
+    } else {
+      $('stat-terlaris').textContent = '-';
+      $('stat-terlaris-qty').textContent = '0 terjual';
+    }
+
+    renderGrafikPenjualan(list, mode);
+    renderTabelProdukTerjual(produkUrut);
+  }
+
+  const tbody = $('tabel-riwayat');
+  if (!list.length) {
+    tbody.innerHTML = `<tr><td colspan="${admin ? 5 : 4}" style="text-align:center;color:var(--muted);padding:16px">Tidak ada transaksi pada periode WIB ini.</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = list.map(t => {
+    const waktuWIB = formatWaktuWIB(t.created_at);
+    const metode = t.metode_bayar || 'Tunai';
+    let modalTrx = 0;
+    (t.transaksi_detail || []).forEach(d => {
+      modalTrx += (d.produk ? Number(d.produk.harga_modal) || 0 : 0) * (Number(d.qty) || 0);
+    });
+    const profitTrx = Number(t.total_harga) - modalTrx;
+    const tagPromo = t.kode_promo ? ` <span class="pay-tag">${esc(t.kode_promo)}</span>` : '';
 
     return `
       <tr>
         <td>
-          <strong>${esc(trx.no_invoice)}</strong><br>
-          <span style="color:var(--muted);font-size:12px">${waktu}${kasirLabel}</span>
+          <strong>${esc(t.no_invoice)}</strong><br>
+          <span style="color:var(--muted);font-size:12px">${waktuWIB} • ${esc(t.kasir_nama || 'Kasir')}</span>
         </td>
-        <td><span class="pay-tag">${esc(metode)}</span></td>
-        <td><strong>${rp(omzetTrx)}</strong></td>
-        ${isAdmin() ? `<td style="color:var(--accent);font-weight:700">${rp(profitTrx)}</td>` : ''}
+        <td><span class="pay-tag">${esc(metode)}</span>${tagPromo}</td>
+        <td><strong>${rp(t.total_harga)}</strong></td>
+        ${admin ? `<td style="font-weight:700">${rp(profitTrx)}</td>` : ''}
         <td>
-          <button type="button" class="btn-edit" data-idx="${idx}">Struk / Detail</button>
+          <button type="button" class="btn-edit" data-cetak-id="${t.id}">Struk</button>
         </td>
       </tr>
     `;
   }).join('');
-
-  $('stat-trx').textContent = data.length;
-  $('stat-omzet').textContent = rp(totalOmzet);
-  $('stat-rincian-bayar').textContent = `Tunai ${rp(totalTunai)} • QRIS ${rp(totalNonTunai)}`;
-  $('stat-profit').textContent = rp(totalProfit);
-
-  if (isAdmin()) {
-    const daftarTerlaris = Object.values(rekapProduk).sort((a, b) => b.qty - a.qty);
-
-    if (daftarTerlaris.length > 0) {
-      const juara = daftarTerlaris[0];
-      $('stat-terlaris').textContent = juara.nama;
-      $('stat-terlaris-qty').textContent = `${juara.qty} unit terjual`;
-    }
-
-    tbodyProduk.innerHTML = daftarTerlaris.map((p, i) => `
-      <tr>
-        <td><span class="rank-badge ${i === 0 ? 'top1' : ''}">#${i + 1}</span></td>
-        <td><strong>${esc(p.nama)}</strong></td>
-        <td><strong>${p.qty}</strong> unit</td>
-        <td>${rp(p.omzet)}</td>
-        <td style="color:var(--accent);font-weight:700">${rp(p.profit)}</td>
-      </tr>
-    `).join('');
-
-    renderGrafikAdmin(mode, daftarTerlaris, omzetPerTanggal);
-  }
 }
 
-function renderGrafikAdmin(mode, daftarTerlaris, omzetPerTanggal) {
+function renderTabelProdukTerjual(produkUrut) {
+  const tbody = $('tabel-produk-terjual');
+  if (!produkUrut.length) {
+    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--muted);padding:14px">Belum ada produk terjual pada periode ini.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = produkUrut.map((p, idx) => `
+    <tr>
+      <td><span class="rank-badge ${idx === 0 ? 'top1' : ''}">#${idx + 1}</span></td>
+      <td><strong>${esc(p.nama)}</strong></td>
+      <td><strong>${p.qty}</strong> item</td>
+      <td>${rp(p.omzet)}</td>
+      <td style="font-weight:700">${rp(p.profit)}</td>
+    </tr>
+  `).join('');
+}
+
+function renderGrafikPenjualan(list, mode) {
+  if (typeof Chart === 'undefined') return;
   const ctx = $('grafik-penjualan');
   if (!ctx) return;
-  if (chartInstance) chartInstance.destroy();
 
-  const isDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-  const warnaUtama = isDark ? '#2dd4bf' : '#0f766e';
-  const warnaTeks = isDark ? '#93a8a1' : '#5b6b66';
-  const warnaGrid = isDark ? '#2a3d37' : '#d5dfdb';
-
-  let labels = [];
-  let values = [];
-  let labelDataset = '';
-
-  if (mode === 'bulanan') {
-    $('chart-judul').textContent = 'Grafik Omzet Harian (Bulan Terpilih)';
-    const entriTanggal = Object.entries(omzetPerTanggal).reverse();
-    labels = entriTanggal.map(([tgl]) => tgl);
-    values = entriTanggal.map(([, val]) => val);
-    labelDataset = 'Omzet (Rp)';
-  } else {
-    $('chart-judul').textContent = 'Grafik Produk Terlaris (Top 7 Produk)';
-    const top7 = daftarTerlaris.slice(0, 7);
-    labels = top7.map(p => p.nama);
-    values = top7.map(p => p.qty);
-    labelDataset = 'Jumlah Terjual (Unit)';
+  if (chartPenjualan) {
+    chartPenjualan.destroy();
   }
 
-  chartInstance = new Chart(ctx, {
-    type: mode === 'bulanan' ? 'line' : 'bar',
+  const mapData = {};
+  if (mode === 'harian') {
+    $('chart-judul').textContent = 'Grafik Omzet per Jam (WIB)';
+    list.slice().reverse().forEach(t => {
+      const p = getBagianWIB(t.created_at);
+      const jam = `${p.hour}:00 WIB`;
+      mapData[jam] = (mapData[jam] || 0) + Number(t.total_harga);
+    });
+  } else {
+    $('chart-judul').textContent = 'Grafik Omzet per Tanggal (WIB)';
+    list.slice().reverse().forEach(t => {
+      const p = getBagianWIB(t.created_at);
+      const tglLabel = `${p.day}/${p.month}`;
+      mapData[tglLabel] = (mapData[tglLabel] || 0) + Number(t.total_harga);
+    });
+  }
+
+  const labels = Object.keys(mapData);
+  const values = Object.values(mapData);
+
+  chartPenjualan = new Chart(ctx, {
+    type: 'bar',
     data: {
-      labels,
+      labels: labels.length ? labels : ['Belum ada data'],
       datasets: [{
-        label: labelDataset,
-        data: values,
-        backgroundColor: mode === 'bulanan' ? 'rgba(15, 118, 110, 0.18)' : warnaUtama,
-        borderColor: warnaUtama,
-        borderWidth: 2,
-        borderRadius: 6,
-        fill: mode === 'bulanan',
-        tension: 0.3
+        label: 'Omzet (Rp)',
+        data: values.length ? values : [0],
+        backgroundColor: '#111111',
+        borderRadius: 6
       }]
     },
     options: {
@@ -234,34 +271,34 @@ function renderGrafikAdmin(mode, daftarTerlaris, omzetPerTanggal) {
       maintainAspectRatio: false,
       plugins: { legend: { display: false } },
       scales: {
-        x: { ticks: { color: warnaTeks, font: { size: 11 } }, grid: { display: false } },
         y: {
           beginAtZero: true,
-          ticks: { color: warnaTeks, font: { size: 11 }, precision: 0 },
-          grid: { color: warnaGrid }
+          ticks: {
+            callback: v => 'Rp ' + Number(v).toLocaleString('id-ID')
+          }
         }
       }
     }
   });
 }
 
-function bukaStrukDariRiwayat(idx) {
-  const trx = (window._cacheRiwayat || [])[idx];
+function bukaStrukDariRiwayat(id) {
+  const trx = semuaTransaksi.find(t => t.id === id);
   if (!trx) return;
   const rincian = (trx.transaksi_detail || []).map(d => ({
-    nama: d.produk ? d.produk.nama_barang : 'Produk terhapus',
+    nama: d.produk ? d.produk.nama_barang : 'Produk',
     qty: d.qty,
     harga: d.harga_satuan,
     sub: d.subtotal
   }));
-  const waktu = new Date(trx.tanggal).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
-
   tampilkanDialogStruk({
     judul: 'Salinan Struk Transaksi',
     noInvoice: trx.no_invoice,
-    tanggal: waktu,
-    kasir: trx.kasir_nama || '',
+    tanggal: formatWaktuWIB(trx.created_at),
+    kasir: trx.kasir_nama || 'Kasir',
     metode: trx.metode_bayar || 'Tunai',
+    kodePromo: trx.kode_promo || null,
+    diskonTotal: trx.diskon_total || 0,
     rincian,
     total: trx.total_harga,
     bayar: trx.bayar,
@@ -272,35 +309,17 @@ function bukaStrukDariRiwayat(idx) {
 // Event Listener Laporan & Struk
 $('s-tutup').addEventListener('click', () => $('struk').close());
 $('s-cetak').addEventListener('click', cetakStrukThermal);
-
-$('btn-buka-riwayat').addEventListener('click', async () => {
-  const hariIni = new Date().toISOString().slice(0, 10);
-  const bulanIni = new Date().toISOString().slice(0, 7);
-
-  $('filter-periode').value = 'harian';
-  $('filter-tgl').value = hariIni;
-  $('filter-bulan').value = bulanIni;
-  $('filter-tgl').hidden = false;
-  $('filter-bulan').hidden = true;
-  $('opt-bulanan').hidden = !isAdmin();
-
-  $('modal-riwayat').showModal();
-  await loadRiwayat();
-});
-
+$('btn-buka-riwayat').addEventListener('click', bukaModalRiwayat);
 $('btn-tutup-riwayat').addEventListener('click', () => $('modal-riwayat').close());
-
-$('filter-periode').addEventListener('change', async () => {
+$('filter-periode').addEventListener('change', () => {
   const mode = $('filter-periode').value;
   $('filter-tgl').hidden = mode !== 'harian';
   $('filter-bulan').hidden = mode !== 'bulanan';
-  await loadRiwayat();
+  renderLaporan();
 });
-
-$('filter-tgl').addEventListener('change', loadRiwayat);
-$('filter-bulan').addEventListener('change', loadRiwayat);
-
+$('filter-tgl').addEventListener('change', renderLaporan);
+$('filter-bulan').addEventListener('change', renderLaporan);
 $('tabel-riwayat').addEventListener('click', e => {
-  const b = e.target.closest('button[data-idx]');
-  if (b) bukaStrukDariRiwayat(Number(b.dataset.idx));
+  const b = e.target.closest('button[data-cetak-id]');
+  if (b) bukaStrukDariRiwayat(Number(b.dataset.cetak-id));
 });
