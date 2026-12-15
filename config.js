@@ -25,6 +25,46 @@ const rp = n => 'Rp ' + Number(n || 0).toLocaleString('id-ID');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
 const isAdmin = () => userAktif && userAktif.role === 'admin';
 
+// Helper Zona Waktu WIB (Asia/Jakarta, UTC+7)
+function getBagianWIB(dateInput = new Date()) {
+  const d = dateInput instanceof Date ? dateInput : new Date(dateInput);
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Jakarta',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false
+  }).formatToParts(d);
+  const map = {};
+  parts.forEach(p => { map[p.type] = p.value; });
+  return map;
+}
+
+function getTanggalWIB(dateInput = new Date()) {
+  const p = getBagianWIB(dateInput);
+  return `${p.year}-${p.month}-${p.day}`; // Format YYYY-MM-DD WIB
+}
+
+function getBulanWIB(dateInput = new Date()) {
+  const p = getBagianWIB(dateInput);
+  return `${p.year}-${p.month}`; // Format YYYY-MM WIB
+}
+
+function formatWaktuWIB(dateInput = new Date()) {
+  const d = dateInput instanceof Date ? dateInput : new Date(dateInput);
+  return d.toLocaleString('id-ID', {
+    timeZone: 'Asia/Jakarta',
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit'
+  }) + ' WIB';
+}
+
 function toast(msg) {
   const el = $('toast');
   el.textContent = msg;
