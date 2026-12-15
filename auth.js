@@ -6,9 +6,9 @@ function terapkanHakAkses() {
   $('ui-role-badge').textContent = admin ? 'Admin' : 'Pegawai';
   $('ui-role-badge').className = 'role-badge ' + (admin ? 'admin' : 'kasir');
 
-  // Tombol kelola produk, promo, & akun HANYA muncul untuk Admin
   $('btn-buka-kelola').hidden = !admin;
   if ($('btn-buka-promo')) $('btn-buka-promo').hidden = !admin;
+  if ($('btn-buka-audit')) $('btn-buka-audit').hidden = !admin;
   $('btn-buka-akun').hidden = !admin;
 }
 
@@ -21,6 +21,7 @@ function masukKeAplikasi(user) {
   renderKeranjang();
   loadProduk();
   loadPromo();
+  if (typeof cekShiftAktif === 'function') cekShiftAktif();
 }
 
 function keluarAplikasi() {
@@ -144,6 +145,7 @@ async function simpanAkun(e) {
     return;
   }
 
+  await catatAudit(id ? 'EDIT_AKUN' : 'BUAT_AKUN', `${id ? 'Memperbarui' : 'Membuat'} akun ${nama_lengkap} (${role})`);
   toast(id ? 'Akun & sandi berhasil diperbarui' : 'Akun baru berhasil dibuat');
   if (id && Number(id) === userAktif.id) {
     userAktif.nama_lengkap = nama_lengkap;
@@ -163,6 +165,7 @@ async function hapusAkun(id) {
 
   const { error } = await db.from('pengguna').delete().eq('id', id);
   if (error) return toast('Gagal menghapus akun: ' + error.message);
+  await catatAudit('HAPUS_AKUN', `Menghapus akun ${u.nama_lengkap} (${u.username})`);
   toast('Akun dihapus');
   await loadDaftarAkun();
 }
