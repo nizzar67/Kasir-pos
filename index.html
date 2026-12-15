@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kasir POS</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0f766e">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- 1. HALAMAN LOGIN -->
+<div class="login-wrap" id="view-login">
+  <form class="login-card" id="form-login">
+    <h1>Login Kasir</h1>
+    <p>Masukkan username dan sandi yang diberikan Admin.</p>
+
+    <div class="login-field">
+      <label for="login-user">Username</label>
+      <input class="inp" id="login-user" type="text" placeholder="Username" required autocomplete="username">
+    </div>
+
+    <div class="login-field">
+      <label for="login-pin">Sandi / PIN</label>
+      <input class="inp" id="login-pin" type="password" placeholder="••••••" required autocomplete="current-password">
+    </div>
+
+    <button class="pay" type="submit" id="btn-login">Masuk</button>
+    <div class="login-note">Pembuatan akun & perubahan sandi hanya melalui Admin.</div>
+  </form>
+</div>
+
+<!-- 2. HALAMAN UTAMA KASIR -->
+<div id="view-kasir" hidden>
+  <header class="topbar">
+    <div class="user-info">
+      <span id="ui-nama-user">Pengguna</span>
+      <span class="role-badge" id="ui-role-badge">Role</span>
+    </div>
+    <div class="top-actions">
+      <button class="btn-outline" id="btn-buka-riwayat" type="button">Riwayat & Laporan</button>
+      <button class="btn-outline" id="btn-buka-akun" type="button" hidden>Kelola Akun & Sandi</button>
+      <button class="btn-logout" id="btn-logout" type="button">Keluar</button>
+    </div>
+  </header>
+
+  <div class="app">
+    <section class="panel" aria-labelledby="t-produk">
+      <div class="head">
+        <h1 id="t-produk">Produk</h1>
+        <div class="head-tools">
+          <input class="search" id="cari" type="search" placeholder="Scan barcode / cari nama…" aria-label="Scan barcode atau cari barang" autocomplete="off">
+          <button class="btn-outline" id="btn-buka-kelola" type="button" hidden>+ Kelola Produk</button>
+        </div>
+      </div>
+      <div id="list-produk" class="grid"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>
+    </section>
+
+    <section class="panel cart" aria-labelledby="t-cart">
+      <div class="head"><h2 id="t-cart">Keranjang</h2></div>
+      <ul class="lines" id="list-keranjang"></ul>
+
+      <div class="sum">
+        <div class="row total"><span>Total</span><span id="label-total">Rp 0</span></div>
+
+        <label>Metode Pembayaran</label>
+        <div class="pay-methods" id="metode-bayar">
+          <button type="button" class="m-btn active" data-metode="Tunai">Tunai</button>
+          <button type="button" class="m-btn" data-metode="QRIS">QRIS</button>
+        </div>
+
+        <div id="wrap-tunai">
+          <label for="input-bayar">Uang diterima</label>
+          <input type="number" id="input-bayar" inputmode="numeric" min="0" placeholder="0">
+          <div class="quick" id="quick"></div>
+          <div class="row kembali" id="box-kembali"><span id="kembali-judul">Kembalian</span><span id="label-kembalian">Rp 0</span></div>
+        </div>
+
+        <button class="pay" id="btn-bayar" disabled>Bayar</button>
+        <button class="link" id="btn-kosongkan" hidden>Kosongkan keranjang</button>
+      </div>
+    </section>
+  </div>
+</div>
+
+<!-- DIALOG STRUK PEMBAYARAN & CETAK ULANG -->
+<dialog id="struk">
+  <h2 id="s-judul">Pembayaran berhasil</h2>
+  <div style="color:var(--muted);font-size:13px" id="s-inv"></div>
+  <div class="rc" id="s-detail"></div>
+  <div class="struk-actions">
+    <button class="btn-print" id="s-cetak" type="button">Cetak Struk</button>
+    <button class="pay" id="s-tutup" type="button">Selesai</button>
+  </div>
+</dialog>
+
+<!-- DIALOG RIWAYAT TRANSAKSI & LAPORAN -->
+<dialog id="modal-riwayat">
+  <div class="head" style="margin-bottom:8px">
+    <div>
+      <h2>Riwayat & Laporan Penjualan</h2>
+      <div style="color:var(--muted);font-size:13px" id="lap-subjudul">Rekap transaksi toko</div>
+    </div>
+    <button class="btn-outline" id="btn-tutup-riwayat" type="button">Tutup</button>
+  </div>
+
+  <!-- Filter Harian & Bulanan -->
+  <div class="filter-bar">
+    <select class="inp" id="filter-periode" style="width:auto;margin-top:0">
+      <option value="harian">Laporan Harian</option>
+      <option value="bulanan" id="opt-bulanan">Laporan Bulanan</option>
+      <option value="semua">Semua Transaksi</option>
+    </select>
+    <input class="inp" id="filter-tgl" type="date" style="width:auto;margin-top:0">
+    <input class="inp" id="filter-bulan" type="month" style="width:auto;margin-top:0" hidden>
+  </div>
+
+  <!-- Kartu Ringkasan -->
+  <div class="stats-grid">
+    <div class="stat-box">
+      <div class="lbl">Jumlah Transaksi</div>
+      <div class="val" id="stat-trx">0</div>
+    </div>
+    <div class="stat-box">
+      <div class="lbl">Total Omzet</div>
+      <div class="val" id="stat-omzet">Rp 0</div>
+      <div class="sub-lbl" id="stat-rincian-bayar" style="color:var(--muted);font-weight:600">Tunai Rp 0 • QRIS Rp 0</div>
+    </div>
+    <div class="stat-box profit" id="box-stat-profit" hidden>
+      <div class="lbl">Estimasi Profit Bersih</div>
+      <div class="val" id="stat-profit">Rp 0</div>
+    </div>
+    <div class="stat-box top-item" id="box-stat-terlaris" hidden>
+      <div class="lbl">Paling Banyak Terjual</div>
+      <div class="val" id="stat-terlaris" style="font-size:16px">-</div>
+      <div class="sub-lbl" id="stat-terlaris-qty">0 terjual</div>
+    </div>
+  </div>
+
+  <!-- Bagian Grafik & Rekap Produk Terjual (KHUSUS ADMIN) -->
+  <div id="admin-analytics" hidden>
+    <div class="chart-card">
+      <h3 id="chart-judul" style="font-size:14px;margin-bottom:10px">Grafik Penjualan</h3>
+      <div class="chart-wrap">
+        <canvas id="grafik-penjualan"></canvas>
+      </div>
+    </div>
+
+    <h3 style="font-size:15px;margin-top:18px">Rincian Produk Terjual (Urut Terlaris)</h3>
+    <div class="tbl-wrap">
+      <table class="tbl">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Nama Produk</th>
+            <th>Terjual</th>
+            <th>Omzet Produk</th>
+            <th>Profit</th>
+          </tr>
+        </thead>
+        <tbody id="tabel-produk-terjual"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Daftar Struk / Invoice -->
+  <h3 style="font-size:15px;margin-top:18px">Daftar Struk Transaksi</h3>
+  <div class="tbl-wrap">
+    <table class="tbl">
+      <thead>
+        <tr>
+          <th>Waktu & Invoice</th>
+          <th>Metode</th>
+          <th>Total</th>
+          <th id="th-profit" hidden>Profit</th>
+          <th>Aksi</th>
+        </tr>
+      </thead>
+      <tbody id="tabel-riwayat"></tbody>
+    </table>
+  </div>
+</dialog>
+
+<!-- DIALOG KELOLA PRODUK (KHUSUS ADMIN) -->
+<dialog id="modal-kelola">
+  <div class="head" style="margin-bottom:8px">
+    <h2 id="form-judul">Tambah Produk Baru</h2>
+    <button class="btn-outline" id="btn-tutup-kelola" type="button">Tutup</button>
+  </div>
+
+  <form id="form-produk" class="form-grid">
+    <input type="hidden" id="f-id">
+    <div>
+      <label for="f-kode">Kode Barang / Barcode *</label>
+      <div class="kode-wrap">
+        <input class="inp" id="f-kode" type="text" placeholder="Contoh: BRG004" required autocomplete="off">
+        <button class="btn-mini" type="button" id="btn-gen-kode" title="Buat kode otomatis">Auto</button>
+      </div>
+    </div>
+    <div>
+      <label for="f-nama">Nama Barang *</label>
+      <input class="inp" id="f-nama" type="text" placeholder="Contoh: Mie Instan Goreng" required autocomplete="off">
+    </div>
+    <div>
+      <label for="f-modal">Harga Modal (Rp)</label>
+      <input class="inp" id="f-modal" type="number" min="0" value="0" required>
+    </div>
+    <div>
+      <label for="f-jual">Harga Jual (Rp) *</label>
+      <input class="inp" id="f-jual" type="number" min="0" placeholder="3500" required>
+    </div>
+    <div class="form-full">
+      <label for="f-stok">Stok Saat Ini *</label>
+      <input class="inp" id="f-stok" type="number" min="0" placeholder="25" required>
+    </div>
+    <div class="form-actions">
+      <button class="btn-save" type="submit" id="btn-simpan-produk">Simpan Produk</button>
+      <button class="btn-cancel" type="button" id="btn-batal-edit" hidden>Batal Edit</button>
+    </div>
+  </form>
+
+  <h3 style="font-size:15px;margin-top:16px">Daftar Barang Tersimpan</h3>
+  <div class="tbl-wrap">
+    <table class="tbl">
+      <thead>
+        <tr>
+          <th>Kode</th>
+          <th>Nama Barang</th>
+          <th>Modal</th>
+          <th>Jual</th>
+          <th>Stok</th>
+          <th>Aksi</th>
+        </tr>
+      </thead>
+      <tbody id="tabel-kelola"></tbody>
+    </table>
+  </div>
+</dialog>
+
+<!-- DIALOG KELOLA AKUN & SANDI (KHUSUS ADMIN) -->
+<dialog id="modal-akun">
+  <div class="head" style="margin-bottom:8px">
+    <h2 id="akun-judul">Buat Akun Pegawai / Admin</h2>
+    <button class="btn-outline" id="btn-tutup-akun" type="button">Tutup</button>
+  </div>
+
+  <form id="form-akun" class="form-grid">
+    <input type="hidden" id="u-id">
+    <div>
+      <label for="u-username">Username Login *</label>
+      <input class="inp" id="u-username" type="text" placeholder="Contoh: kasir2" required autocomplete="off">
+    </div>
+    <div>
+      <label for="u-nama">Nama Lengkap *</label>
+      <input class="inp" id="u-nama" type="text" placeholder="Contoh: Budi Santoso" required autocomplete="off">
+    </div>
+    <div>
+      <label for="u-role">Hak Akses (Role) *</label>
+      <select class="inp" id="u-role">
+        <option value="kasir">Pegawai (Hanya Kasir)</option>
+        <option value="admin">Admin (Akses Penuh)</option>
+      </select>
+    </div>
+    <div>
+      <label for="u-pin" id="label-u-pin">Sandi / PIN Baru *</label>
+      <input class="inp" id="u-pin" type="text" placeholder="Masukkan sandi/PIN" required autocomplete="off">
+    </div>
+    <div class="form-actions">
+      <button class="btn-save" type="submit" id="btn-simpan-akun">Simpan Akun</button>
+      <button class="btn-cancel" type="button" id="btn-batal-akun" hidden>Batal Edit</button>
+    </div>
+  </form>
+
+  <h3 style="font-size:15px;margin-top:16px">Daftar Pengguna Terdaftar</h3>
+  <div class="tbl-wrap">
+    <table class="tbl">
+      <thead>
+        <tr>
+          <th>Username</th>
+          <th>Nama Lengkap</th>
+          <th>Role</th>
+          <th>Sandi / PIN</th>
+          <th>Aksi</th>
+        </tr>
+      </thead>
+      <tbody id="tabel-akun"></tbody>
+    </table>
+  </div>
+</dialog>
+
+<!-- WADAH CETAK THERMAL -->
+<div id="print-area"></div>
+
+<div class="toast" id="toast" role="status" hidden></div>
+
+<!-- URUTAN PEMANGGILAN SCRIPT MODULAR -->
+<script src="js/config.js"></script>
+<script src="js/produk.js"></script>
+<script src="js/kasir.js"></script>
+<script src="js/laporan.js"></script>
+<script src="js/auth.js"></script>
+
+<!-- REGISTRASI SERVICE WORKER (PWA) -->
+<script>
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  }
+</script>
+</body>
+</html>
