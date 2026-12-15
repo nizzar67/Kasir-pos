@@ -1,4 +1,4 @@
-const CACHE_NAME = 'kasir-pos-v5';
+const CACHE_NAME = 'kasir-pos-v6';
 const ASSETS = [
   './',
   './index.html',
@@ -6,6 +6,7 @@ const ASSETS = [
   './manifest.json',
   './config.js',
   './produk.js',
+  './promo.js',
   './kasir.js',
   './laporan.js',
   './auth.js'
