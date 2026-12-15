@@ -13,6 +13,7 @@ let daftarProduk = [];
 let daftarAkun = [];
 let daftarPromo = [];
 let promoAktif = null;
+let shiftAktif = null;
 let keranjang = [];
 let totalBelanja = 0;
 let sedangProses = false;
@@ -24,6 +25,7 @@ const $ = id => document.getElementById(id);
 const rp = n => 'Rp ' + Number(n || 0).toLocaleString('id-ID');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
 const isAdmin = () => userAktif && userAktif.role === 'admin';
+const namaUserAktif = () => (userAktif ? `${userAktif.nama_lengkap} (${userAktif.username})` : 'Sistem');
 
 // Helper Zona Waktu WIB (Asia/Jakarta, UTC+7)
 function getBagianWIB(dateInput = new Date()) {
@@ -45,12 +47,12 @@ function getBagianWIB(dateInput = new Date()) {
 
 function getTanggalWIB(dateInput = new Date()) {
   const p = getBagianWIB(dateInput);
-  return `${p.year}-${p.month}-${p.day}`; // Format YYYY-MM-DD WIB
+  return `${p.year}-${p.month}-${p.day}`;
 }
 
 function getBulanWIB(dateInput = new Date()) {
   const p = getBagianWIB(dateInput);
-  return `${p.year}-${p.month}`; // Format YYYY-MM WIB
+  return `${p.year}-${p.month}`;
 }
 
 function formatWaktuWIB(dateInput = new Date()) {
@@ -63,6 +65,33 @@ function formatWaktuWIB(dateInput = new Date()) {
     hour: '2-digit',
     minute: '2-digit'
   }) + ' WIB';
+}
+
+// Pencatat Log Audit Aktivitas Sensitif
+async function catatAudit(aksi, detail) {
+  try {
+    await db.from('audit_log').insert([{
+      aksi,
+      detail,
+      oleh: namaUserAktif()
+    }]);
+  } catch (e) {}
+}
+
+// Pencatat Riwayat Pergerakan Stok
+async function catatStokLog(produkId, namaBarang, jenis, qtyUbah, stokSebelum, stokSesudah, keterangan) {
+  try {
+    await db.from('stok_log').insert([{
+      produk_id: produkId,
+      nama_barang: namaBarang,
+      jenis,
+      qty_ubah: qtyUbah,
+      stok_sebelum: stokSebelum,
+      stok_sesudah: stokSesudah,
+      keterangan,
+      oleh: namaUserAktif()
+    }]);
+  } catch (e) {}
 }
 
 function toast(msg) {
