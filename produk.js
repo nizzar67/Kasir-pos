@@ -60,7 +60,25 @@ async function loadProduk() {
   }
   daftarProduk = data || [];
   renderProduk();
+  cekPeringatanStokMenipis();
   if ($('modal-kelola').open) renderTabelKelola();
+  if ($('modal-restock') && $('modal-restock').open) renderModalRestock();
+}
+
+function cekPeringatanStokMenipis() {
+  const banner = $('banner-stok-menipis');
+  if (!banner) return;
+
+  const menipis = daftarProduk.filter(p => Number(p.stok) <= Number(p.stok_min ?? 5));
+  if (!menipis.length) {
+    banner.hidden = true;
+    return;
+  }
+
+  banner.hidden = false;
+  const contoh = menipis.slice(0, 3).map(p => `${p.nama_barang} (sisa ${p.stok})`).join(', ');
+  const sisaLain = menipis.length > 3 ? ` +${menipis.length - 3} lainnya` : '';
+  $('lsb-detail').textContent = `${menipis.length} produk menipis: ${contoh}${sisaLain}`;
 }
 
 function renderProduk() {
@@ -71,9 +89,10 @@ function renderProduk() {
 
   $('list-produk').innerHTML = list.length ? list.map(p => {
     const habis = p.stok <= 0;
+    const minBatas = Number(p.stok_min ?? 5);
     const chip = habis
       ? '<span class="chip out">Habis</span>'
-      : p.stok <= 5
+      : p.stok <= minBatas
         ? `<span class="chip low">Sisa ${p.stok}</span>`
         : `<span class="chip">Stok ${p.stok}</span>`;
 
@@ -106,7 +125,7 @@ function renderTabelKelola() {
         <td>${thumb}${esc(p.nama_barang)}</td>
         <td>${rp(p.harga_modal)}</td>
         <td><strong>${rp(p.harga_jual)}</strong></td>
-        <td>${p.stok}</td>
+        <td>${p.stok} <small style="color:var(--muted)">(min ${p.stok_min ?? 5})</small></td>
         <td>
           <div class="act-btns">
             <button type="button" class="btn-edit" data-aksi="edit" data-id="${p.id}">Edit</button>
@@ -123,6 +142,7 @@ function resetFormProduk() {
   $('f-foto-lama').value = '';
   $('form-produk').reset();
   $('f-modal').value = 0;
+  $('f-stok-min').value = 5;
   $('f-preview').src = '';
   $('f-preview').hidden = true;
   $('btn-hapus-foto').hidden = true;
@@ -141,6 +161,7 @@ function isiFormEdit(id) {
   $('f-modal').value = p.harga_modal;
   $('f-jual').value = p.harga_jual;
   $('f-stok').value = p.stok;
+  $('f-stok-min').value = p.stok_min ?? 5;
   $('f-foto').value = '';
   $('f-foto-lama').value = p.foto_url || '';
 
@@ -170,10 +191,13 @@ async function simpanProduk(e) {
   const harga_modal = Number($('f-modal').value) || 0;
   const harga_jual = Number($('f-jual').value) || 0;
   const stok = Number($('f-stok').value) || 0;
+  const stok_min = Number($('f-stok-min').value) || 0;
   const fileFoto = $('f-foto').files[0];
 
   if (!kode_barang || !nama_barang) return toast('Kode dan nama barang wajib diisi');
   if (harga_jual < 0 || stok < 0) return toast('Harga dan stok tidak boleh minus');
+
+  const produkLama = id ? daftarProduk.find(x => String(x.id) === String(id)) : null;
 
   const btn = $('btn-simpan-produk');
   btn.disabled = true;
@@ -185,15 +209,39 @@ async function simpanProduk(e) {
       foto_url = await uploadFotoProduk(fileFoto);
     }
 
-    const payload = { kode_barang, nama_barang, harga_modal, harga_jual, stok, foto_url };
-    const { error } = id
-      ? await db.from('produk').update(payload).eq('id', id)
-      : await db.from('produk').insert([payload]);
+    const payload = { kode_barang, nama_barang, harga_modal, harga_jual, stok, stok_min, foto_url };
+    const { data: savedRow, error } = id
+      ? await db.from('produk').update(payload).eq('id', id).select().single()
+      : await db.from('produk').insert([payload]).select().single();
 
     if (error) {
       if (error.code === '23505') toast('Kode barang sudah dipakai produk lain!');
       else toast('Gagal menyimpan produk: ' + error.message);
       return;
+    }
+
+    // Audit & Log Stok jika ada perubahan harga atau stok
+    if (produkLama) {
+      if (Number(produkLama.harga_jual) !== harga_jual || Number(produkLama.harga_modal) !== harga_modal) {
+        await catatAudit(
+          'UBAH_HARGA',
+          `${nama_barang} (${kode_barang}): Modal ${rp(produkLama.harga_modal)} -> ${rp(harga_modal)}, Jual ${rp(produkLama.harga_jual)} -> ${rp(harga_jual)}`
+        );
+      }
+      if (Number(produkLama.stok) !== stok) {
+        const diff = stok - Number(produkLama.stok);
+        await catatStokLog(
+          produkLama.id,
+          nama_barang,
+          'koreksi',
+          diff,
+          Number(produkLama.stok),
+          stok,
+          'Edit stok manual via Kelola Produk'
+        );
+      }
+    } else if (savedRow && stok > 0) {
+      await catatStokLog(savedRow.id, nama_barang, 'restock', stok, 0, stok, 'Stok awal produk baru');
     }
 
     toast(id ? 'Produk berhasil diperbarui' : 'Produk baru berhasil ditambahkan');
@@ -219,9 +267,102 @@ async function hapusProduk(id) {
     }
     return toast('Gagal menghapus: ' + error.message);
   }
+  await catatAudit('HAPUS_PRODUK', `Menghapus produk ${p.nama_barang} (${p.kode_barang})`);
   toast('Produk dihapus');
   if ($('f-id').value == id) resetFormProduk();
   await loadProduk();
+}
+
+// --- FITUR RESTOCK & JEJAK PERGERAKAN STOK ---
+async function bukaModalRestock(pilihProdukId = null) {
+  renderModalRestock(pilihProdukId);
+  $('modal-restock').showModal();
+  await loadStokLog();
+}
+
+function renderModalRestock(pilihProdukId = null) {
+  // 1. Isi dropdown produk
+  $('rs-produk').innerHTML = daftarProduk.map(p =>
+    `<option value="${p.id}">${esc(p.nama_barang)} (Stok saat ini: ${p.stok})</option>`
+  ).join('');
+  if (pilihProdukId) $('rs-produk').value = pilihProdukId;
+
+  // 2. Render daftar belanja (stok <= stok_min)
+  const perluBeli = daftarProduk.filter(p => Number(p.stok) <= Number(p.stok_min ?? 5));
+  const tbodyBelanja = $('tabel-belanja');
+  if (!perluBeli.length) {
+    tbodyBelanja.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--muted);padding:12px">Semua stok barang aman di atas batas minimum.</td></tr>';
+  } else {
+    tbodyBelanja.innerHTML = perluBeli.map(p => `
+      <tr>
+        <td><strong>${esc(p.kode_barang)}</strong></td>
+        <td><strong>${esc(p.nama_barang)}</strong></td>
+        <td><span class="chip ${p.stok <= 0 ? 'out' : 'low'}">${p.stok}</span></td>
+        <td>${p.stok_min ?? 5}</td>
+        <td><button type="button" class="btn-edit" data-pilih-restock="${p.id}">+ Restock</button></td>
+      </tr>
+    `).join('');
+  }
+}
+
+async function simpanRestock(e) {
+  e.preventDefault();
+  const produkId = Number($('rs-produk').value);
+  const jenis = $('rs-jenis').value;
+  const qty = Number($('rs-qty').value) || 0;
+  const ket = $('rs-ket').value.trim();
+
+  const p = daftarProduk.find(x => Number(x.id) === produkId);
+  if (!p || qty <= 0) return toast('Pilih produk dan jumlah yang valid');
+
+  const stokSebelum = Number(p.stok) || 0;
+  const delta = jenis === 'restock' ? qty : -qty;
+  const stokSesudah = Math.max(0, stokSebelum + delta);
+
+  const btn = $('btn-simpan-restock');
+  btn.disabled = true;
+  btn.textContent = 'Menyimpan…';
+
+  const { error } = await db.from('produk').update({ stok: stokSesudah }).eq('id', p.id);
+  btn.disabled = false;
+  btn.textContent = 'Simpan Pergerakan Stok';
+
+  if (error) return toast('Gagal memperbarui stok: ' + error.message);
+
+  await catatStokLog(p.id, p.nama_barang, jenis, delta, stokSebelum, stokSesudah, ket);
+  toast(`Stok ${p.nama_barang} diperbarui (${stokSebelum} -> ${stokSesudah})`);
+  $('form-restock').reset();
+  await loadProduk();
+  await loadStokLog();
+}
+
+async function loadStokLog() {
+  const tbody = $('tabel-stok-log');
+  const { data, error } = await db
+    .from('stok_log')
+    .select('*')
+    .order('created_at', { ascending: false })
+    .limit(60);
+
+  if (error || !data || !data.length) {
+    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--muted);padding:14px">Belum ada catatan pergerakan stok.</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = data.map(l => {
+    const plus = l.qty_ubah > 0;
+    const warna = plus ? '#137333' : 'var(--danger)';
+    return `
+      <tr>
+        <td style="white-space:nowrap;font-size:12px">${formatWaktuWIB(l.created_at)}</td>
+        <td><strong>${esc(l.nama_barang)}</strong></td>
+        <td><span class="pay-tag">${esc(l.jenis.toUpperCase())}</span></td>
+        <td style="font-weight:800;color:${warna}">${plus ? '+' : ''}${l.qty_ubah}</td>
+        <td>${l.stok_sebelum} &rarr; <strong>${l.stok_sesudah}</strong></td>
+        <td>${esc(l.keterangan || '-')}<br><small style="color:var(--muted)">Oleh: ${esc(l.oleh)}</small></td>
+      </tr>
+    `;
+  }).join('');
 }
 
 // Pratinjau foto saat dipilih dari galeri/kamera
@@ -242,7 +383,7 @@ $('btn-hapus-foto').addEventListener('click', () => {
   $('btn-hapus-foto').hidden = true;
 });
 
-// Event Listener Produk & Kelola
+// Event Listener Produk, Kelola & Restock
 $('cari').addEventListener('input', renderProduk);
 $('btn-buka-kelola').addEventListener('click', () => {
   if (!isAdmin()) return toast('Akses ditolak: Khusus Admin');
@@ -263,3 +404,17 @@ $('tabel-kelola').addEventListener('click', e => {
   if (b.dataset.aksi === 'edit') isiFormEdit(id);
   if (b.dataset.aksi === 'hapus') hapusProduk(id);
 });
+
+if ($('btn-buka-restock')) $('btn-buka-restock').addEventListener('click', () => bukaModalRestock());
+if ($('btn-lihat-belanja')) $('btn-lihat-belanja').addEventListener('click', () => bukaModalRestock());
+if ($('btn-tutup-restock')) $('btn-tutup-restock').addEventListener('click', () => $('modal-restock').close());
+if ($('form-restock')) $('form-restock').addEventListener('submit', simpanRestock);
+if ($('tabel-belanja')) {
+  $('tabel-belanja').addEventListener('click', e => {
+    const b = e.target.closest('button[data-pilih-restock]');
+    if (!b) return;
+    $('rs-produk').value = b.dataset.pilihRestock;
+    $('rs-jenis').value = 'restock';
+    $('rs-qty').focus();
+  });
+}
