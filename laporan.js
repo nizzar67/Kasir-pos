@@ -1,5 +1,7 @@
 let semuaTransaksi = [];
+let rekapProdukTerakhir = [];
 let chartPenjualan = null;
+let chartProduk = null;
 
 function tampilkanDialogStruk(data) {
   dataStrukAktif = data;
@@ -169,7 +171,7 @@ function renderLaporan() {
   list.forEach(t => {
     if (t.status === 'void') {
       jumlahVoid++;
-      return; // Transaksi void tidak dihitung ke omzet/profit
+      return;
     }
     jumlahSah++;
     const omzetTrx = Number(t.total_harga) || 0;
@@ -204,6 +206,7 @@ function renderLaporan() {
   $('stat-rincian-bayar').textContent = `Tunai ${rp(totalTunai)} • QRIS ${rp(totalQris)}`;
 
   const produkUrut = Object.values(rekapProduk).sort((a, b) => b.qty - a.qty);
+  rekapProdukTerakhir = produkUrut;
 
   if (admin) {
     $('stat-profit').textContent = rp(totalProfit);
@@ -216,6 +219,7 @@ function renderLaporan() {
     }
 
     renderGrafikPenjualan(list.filter(t => t.status !== 'void'), mode);
+    renderGrafikProduk(produkUrut);
     renderTabelProdukTerjual(produkUrut);
   }
 
@@ -335,6 +339,77 @@ function renderGrafikPenjualan(list, mode) {
   });
 }
 
+// GRAFIK PRODUK TERJUAL (HORIZONTAL BAR CHART AGAR NAMA PRODUK TERBACA JELAS)
+function renderGrafikProduk(produkUrut) {
+  if (typeof Chart === 'undefined') return;
+  const ctx = $('grafik-produk');
+  const wrap = $('wrap-grafik-produk');
+  if (!ctx || !wrap) return;
+
+  if (chartProduk) chartProduk.destroy();
+
+  const modeProduk = $('mode-grafik-produk') ? $('mode-grafik-produk').value : 'qty';
+  const dataSorted = [...produkUrut].sort((a, b) =>
+    modeProduk === 'omzet' ? b.omzet - a.omzet : b.qty - a.qty
+  );
+
+  // Atur tinggi grafik otomatis mengikuti banyaknya produk yang dibeli
+  const tinggiDinamis = Math.max(210, dataSorted.length * 34 + 50);
+  wrap.style.height = tinggiDinamis + 'px';
+
+  const labels = dataSorted.length ? dataSorted.map(p => p.nama) : ['Belum ada produk terjual'];
+  const values = dataSorted.length
+    ? dataSorted.map(p => (modeProduk === 'omzet' ? p.omzet : p.qty))
+    : [0];
+
+  chartProduk = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [{
+        label: modeProduk === 'omzet' ? 'Omzet Produk (Rp)' : 'Jumlah Terjual (Item)',
+        data: values,
+        backgroundColor: dataSorted.map((_, i) => (i === 0 ? '#111111' : '#4b5563')),
+        borderRadius: 6,
+        barThickness: 20
+      }]
+    },
+    options: {
+      indexAxis: 'y',
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            label: item => {
+              const idx = item.dataIndex;
+              const p = dataSorted[idx];
+              if (!p) return '0';
+              return ` Terjual: ${p.qty} item • Omzet: ${rp(p.omzet)}`;
+            }
+          }
+        }
+      },
+      scales: {
+        x: {
+          beginAtZero: true,
+          ticks: {
+            precision: 0,
+            callback: v => (modeProduk === 'omzet' ? 'Rp ' + Number(v).toLocaleString('id-ID') : v + ' item')
+          }
+        },
+        y: {
+          ticks: {
+            font: { weight: '700', size: 12 },
+            color: '#111111'
+          }
+        }
+      }
+    }
+  });
+}
+
 function bukaStrukDariRiwayat(id) {
   const trx = semuaTransaksi.find(t => String(t.id) === String(id));
   if (!trx) return;
@@ -369,7 +444,6 @@ async function voidTransaksi(id) {
   const alasanBersih = alasan.trim() || 'Salah input kasir';
 
   try {
-    // Kembalikan stok tiap produk pada detail transaksi
     for (const d of (trx.transaksi_detail || [])) {
       const prodId = d.produk_id || (d.produk ? d.produk.id : null);
       if (!prodId) continue;
@@ -550,6 +624,9 @@ $('btn-tutup-riwayat').addEventListener('click', () => $('modal-riwayat').close(
 if ($('btn-reset-laporan')) $('btn-reset-laporan').addEventListener('click', hapusSemuaTransaksi);
 if ($('btn-export-excel')) $('btn-export-excel').addEventListener('click', exportLaporanExcel);
 if ($('btn-cetak-laporan')) $('btn-cetak-laporan').addEventListener('click', cetakLaporanPDF);
+if ($('mode-grafik-produk')) {
+  $('mode-grafik-produk').addEventListener('change', () => renderGrafikProduk(rekapProdukTerakhir));
+}
 
 $('filter-periode').addEventListener('change', () => {
   const mode = $('filter-periode').value;
