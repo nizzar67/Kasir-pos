@@ -1,5 +1,15 @@
 const SESSION_KEY = 'kasir_pos_user_session';
 
+function bukaDrawerMenu() {
+  if ($('drawer-backdrop')) $('drawer-backdrop').hidden = false;
+  if ($('side-drawer')) $('side-drawer').hidden = false;
+}
+
+function tutupDrawerMenu() {
+  if ($('drawer-backdrop')) $('drawer-backdrop').hidden = true;
+  if ($('side-drawer')) $('side-drawer').hidden = true;
+}
+
 function terapkanHakAkses() {
   const admin = isAdmin();
   $('ui-nama-user').textContent = userAktif.nama_lengkap;
@@ -7,6 +17,7 @@ function terapkanHakAkses() {
   $('ui-role-badge').className = 'role-badge ' + (admin ? 'admin' : 'kasir');
 
   $('btn-buka-kelola').hidden = !admin;
+  if ($('label-menu-admin')) $('label-menu-admin').hidden = !admin;
   if ($('btn-buka-promo')) $('btn-buka-promo').hidden = !admin;
   if ($('btn-buka-audit')) $('btn-buka-audit').hidden = !admin;
   $('btn-buka-akun').hidden = !admin;
@@ -17,6 +28,7 @@ function masukKeAplikasi(user) {
   localStorage.setItem(SESSION_KEY, JSON.stringify(user));
   $('view-login').hidden = true;
   $('view-kasir').hidden = false;
+  tutupDrawerMenu();
   terapkanHakAkses();
   renderKeranjang();
   loadProduk();
@@ -25,6 +37,7 @@ function masukKeAplikasi(user) {
 }
 
 function keluarAplikasi() {
+  tutupDrawerMenu();
   userAktif = null;
   keranjang = [];
   lepasKodePromo(true);
@@ -182,6 +195,16 @@ async function hapusAkun(id) {
   await catatAudit('HAPUS_AKUN', `Menghapus akun ${u.nama_lengkap} (${u.username})`);
   toast('Akun dihapus');
   await loadDaftarAkun();
+}
+
+// Event Listener Drawer Menu Samping
+if ($('btn-toggle-menu')) $('btn-toggle-menu').addEventListener('click', bukaDrawerMenu);
+if ($('btn-close-drawer')) $('btn-close-drawer').addEventListener('click', tutupDrawerMenu);
+if ($('drawer-backdrop')) $('drawer-backdrop').addEventListener('click', tutupDrawerMenu);
+if ($('side-drawer')) {
+  $('side-drawer').addEventListener('click', e => {
+    if (e.target.closest('.drawer-item')) tutupDrawerMenu();
+  });
 }
 
 // Event Listener Auth & Akun
