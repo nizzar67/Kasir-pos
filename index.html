@@ -359,12 +359,25 @@
     </div>
   </div>
 
-  <!-- Bagian Grafik & Rekap Produk Terjual (KHUSUS ADMIN) -->
+  <!-- Bagian Grafik Omzet, Grafik Produk & Rekap Produk Terjual (KHUSUS ADMIN) -->
   <div id="admin-analytics" hidden>
     <div class="chart-card">
       <h3 id="chart-judul" style="font-size:14px;margin-bottom:10px">Grafik Penjualan</h3>
       <div class="chart-wrap">
         <canvas id="grafik-penjualan"></canvas>
+      </div>
+    </div>
+
+    <div class="chart-card">
+      <div class="head" style="margin-bottom:8px">
+        <h3 style="font-size:14px">Grafik Produk Terjual (Qty & Omzet per Produk)</h3>
+        <select class="inp" id="mode-grafik-produk" style="width:auto;margin-top:0;padding:5px 10px;font-size:12px">
+          <option value="qty">Berdasarkan Jumlah Terjual (Item)</option>
+          <option value="omzet">Berdasarkan Omzet Produk (Rp)</option>
+        </select>
+      </div>
+      <div class="chart-wrap" id="wrap-grafik-produk" style="height:260px">
+        <canvas id="grafik-produk"></canvas>
       </div>
     </div>
 
