@@ -50,16 +50,61 @@
         <span class="shift-pill closed" id="ui-shift-badge">Shift Tutup</span>
       </div>
     </div>
-    <div class="top-actions">
-      <button class="btn-outline" id="btn-buka-shift" type="button">Buka / Tutup Shift</button>
-      <button class="btn-outline" id="btn-buka-restock" type="button">Restock & Log Stok</button>
-      <button class="btn-outline" id="btn-buka-riwayat" type="button">Riwayat & Laporan</button>
-      <button class="btn-outline" id="btn-buka-promo" type="button" hidden>Kelola Promo</button>
-      <button class="btn-outline" id="btn-buka-audit" type="button" hidden>Log Audit</button>
-      <button class="btn-outline" id="btn-buka-akun" type="button" hidden>Kelola Akun</button>
-      <button class="btn-logout" id="btn-logout" type="button">Keluar</button>
-    </div>
+
+    <!-- TOMBOL MENU POJOK KANAN ATAS -->
+    <button class="btn-menu-trigger" id="btn-toggle-menu" type="button" aria-label="Buka Menu">
+      <span class="hamburger-icon" aria-hidden="true">
+        <span></span><span></span><span></span>
+      </span>
+      <span>Menu</span>
+    </button>
   </header>
+
+  <!-- OVERLAY & PANEL MENU SAMPING (DRAWER) -->
+  <div class="drawer-backdrop" id="drawer-backdrop" hidden></div>
+  <aside class="side-drawer" id="side-drawer" aria-label="Menu Navigasi" hidden>
+    <div class="drawer-head">
+      <div>
+        <div style="font-weight:800;font-size:16px">Menu Operasional</div>
+        <div style="font-size:12px;color:var(--muted)">d'Drinks.id POS</div>
+      </div>
+      <button type="button" class="btn-close-drawer" id="btn-close-drawer" aria-label="Tutup Menu">&times;</button>
+    </div>
+
+    <div class="drawer-body">
+      <div class="drawer-group-label">Operasional Kasir</div>
+      <button class="drawer-item" id="btn-buka-shift" type="button">
+        <span class="di-title">Buka / Tutup Shift</span>
+        <span class="di-sub">Catat kas awal, hitung uang fisik & selisih</span>
+      </button>
+      <button class="drawer-item" id="btn-buka-restock" type="button">
+        <span class="di-title">Restock & Log Stok</span>
+        <span class="di-sub">Barang masuk, daftar belanja & jejak stok</span>
+      </button>
+      <button class="drawer-item" id="btn-buka-riwayat" type="button">
+        <span class="di-title">Riwayat & Laporan</span>
+        <span class="di-sub">Omzet, grafik, void, export Excel & PDF</span>
+      </button>
+
+      <div class="drawer-group-label" id="label-menu-admin" hidden>Pengaturan Admin</div>
+      <button class="drawer-item" id="btn-buka-promo" type="button" hidden>
+        <span class="di-title">Kelola Promo</span>
+        <span class="di-sub">Buat & atur kode promo diskon produk</span>
+      </button>
+      <button class="drawer-item" id="btn-buka-audit" type="button" hidden>
+        <span class="di-title">Log Audit</span>
+        <span class="di-sub">Pantau perubahan harga, void & hapus data</span>
+      </button>
+      <button class="drawer-item" id="btn-buka-akun" type="button" hidden>
+        <span class="di-title">Kelola Akun</span>
+        <span class="di-sub">Tambah pegawai, admin & ganti sandi/PIN</span>
+      </button>
+    </div>
+
+    <div class="drawer-foot">
+      <button class="btn-logout-drawer" id="btn-logout" type="button">Keluar dari Akun</button>
+    </div>
+  </aside>
 
   <!-- BANNER PERINGATAN STOK MENIPIS -->
   <div class="low-stock-banner" id="banner-stok-menipis" hidden>
