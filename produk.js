@@ -1,4 +1,16 @@
 let daftarStokLog = [];
+const BAHAN_LABA_KEY = 'kasir_pos_bahan_laba_v1';
+let daftarBahanLaba = [];
+
+try {
+  daftarBahanLaba = JSON.parse(localStorage.getItem(BAHAN_LABA_KEY) || '[]');
+} catch (e) {
+  daftarBahanLaba = [];
+}
+
+function simpanStateBahanLaba() {
+  localStorage.setItem(BAHAN_LABA_KEY, JSON.stringify(daftarBahanLaba));
+}
 
 // Kompres foto di browser menjadi maks 450px (WebP ~35-50KB) sebelum upload
 function kompresGambar(file, maxSize = 450, kualitas = 0.78) {
@@ -238,11 +250,11 @@ async function simpanProduk(e) {
           diff,
           Number(produkLama.stok),
           stok,
-          'Edit stok manual via Kelola Produk'
+          `Edit stok manual via Kelola Produk [HARGA:${harga_modal}]`
         );
       }
     } else if (savedRow && stok > 0) {
-      await catatStokLog(savedRow.id, nama_barang, 'restock', stok, 0, stok, 'Stok awal produk baru');
+      await catatStokLog(savedRow.id, nama_barang, 'restock', stok, 0, stok, `Stok awal produk baru [HARGA:${harga_modal}]`);
     }
 
     toast(id ? 'Produk berhasil diperbarui' : 'Produk baru berhasil ditambahkan');
@@ -274,8 +286,53 @@ async function hapusProduk(id) {
   await loadProduk();
 }
 
-// --- FITUR RESTOCK, JEJAK PERGERAKAN STOK & HAPUS RIWAYAT ---
-async function bukaModalRestock(pilihProdukId = null) {
+// --- HELPER PARSE HARGA DARI LOG STOK ---
+function ekstrakInfoHargaStok(logItem) {
+  const ketAsli = String(logItem.keterangan || '');
+  const match = ketAsli.match(/\[HARGA:(\d+)\]/);
+  const ketBersih = ketAsli.replace(/\s*\[HARGA:\d+\]/g, '').trim() || '-';
+  const qtyAbs = Math.abs(Number(logItem.qty_ubah) || 0);
+
+  let hargaSatuan = 0;
+  if (match) {
+    hargaSatuan = Number(match[1]) || 0;
+  } else {
+    const p = daftarProduk.find(x => Number(x.id) === Number(logItem.produk_id) || x.nama_barang === logItem.nama_barang);
+    if (p) {
+      hargaSatuan = logItem.jenis === 'penjualan' ? (Number(p.harga_jual) || 0) : (Number(p.harga_modal) || 0);
+    }
+  }
+  return {
+    ketBersih,
+    hargaSatuan,
+    totalHarga: hargaSatuan * qtyAbs
+  };
+}
+
+// --- NAVIGASI TAB DI MODAL RESTOCK, REKAP STOK & LABA ---
+function pilihTabStokModal(tabName) {
+  const tabs = ['input', 'rekap', 'laba'];
+  tabs.forEach(t => {
+    const el = $('tab-stok-' + t);
+    if (el) el.hidden = t !== tabName;
+  });
+  document.querySelectorAll('#stok-subtabs .sub-tab').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.stokTab === tabName);
+  });
+
+  if (tabName === 'input') $('judul-modal-stok').textContent = 'Restock & Riwayat Stok';
+  if (tabName === 'rekap') {
+    $('judul-modal-stok').textContent = 'Hitung Stok Barang Masuk/Keluar & Harga';
+    renderRekapStokHarga();
+  }
+  if (tabName === 'laba') {
+    $('judul-modal-stok').textContent = 'Hitung Laba Kotor & Laba Bersih';
+    sinkronOmzetUntukLaba();
+    renderDaftarBahanLaba();
+  }
+}
+
+async function bukaModalRestock(pilihProdukId = null, tabAwal = 'input') {
   const admin = isAdmin();
   if ($('btn-hapus-semua-stoklog')) $('btn-hapus-semua-stoklog').hidden = !admin;
   if ($('th-aksi-stoklog')) $('th-aksi-stoklog').hidden = !admin;
@@ -283,13 +340,40 @@ async function bukaModalRestock(pilihProdukId = null) {
   renderModalRestock(pilihProdukId);
   $('modal-restock').showModal();
   await loadStokLog();
+  pilihTabStokModal(tabAwal);
+}
+
+function isiHargaDefaultRestock() {
+  const produkId = Number($('rs-produk').value);
+  const p = daftarProduk.find(x => Number(x.id) === produkId);
+  if (p && $('rs-harga')) {
+    $('rs-harga').value = Number(p.harga_modal) || 0;
+  }
+  hitungTotalHargaInputRestock();
+}
+
+function hitungTotalHargaInputRestock() {
+  const qty = Number($('rs-qty').value) || 0;
+  const harga = Number($('rs-harga').value) || 0;
+  if ($('rs-total-harga')) {
+    $('rs-total-harga').value = rp(qty * harga);
+  }
 }
 
 function renderModalRestock(pilihProdukId = null) {
   $('rs-produk').innerHTML = daftarProduk.map(p =>
-    `<option value="${p.id}">${esc(p.nama_barang)} (Stok saat ini: ${p.stok})</option>`
+    `<option value="${p.id}">${esc(p.nama_barang)} (Stok: ${p.stok} | Modal: ${rp(p.harga_modal)})</option>`
   ).join('');
   if (pilihProdukId) $('rs-produk').value = pilihProdukId;
+  isiHargaDefaultRestock();
+
+  if ($('rekap-stok-filter-produk')) {
+    const valSebelum = $('rekap-stok-filter-produk').value;
+    $('rekap-stok-filter-produk').innerHTML =
+      '<option value="semua">Semua Produk</option>' +
+      daftarProduk.map(p => `<option value="${p.id}">${esc(p.nama_barang)}</option>`).join('');
+    if (valSebelum) $('rekap-stok-filter-produk').value = valSebelum;
+  }
 
   const perluBeli = daftarProduk.filter(p => Number(p.stok) <= Number(p.stok_min ?? 5));
   const tbodyBelanja = $('tabel-belanja');
@@ -313,7 +397,9 @@ async function simpanRestock(e) {
   const produkId = Number($('rs-produk').value);
   const jenis = $('rs-jenis').value;
   const qty = Number($('rs-qty').value) || 0;
+  const hargaSatuan = Number($('rs-harga').value) || 0;
   const ket = $('rs-ket').value.trim();
+  const updateModal = $('rs-update-modal') && $('rs-update-modal').checked;
 
   const p = daftarProduk.find(x => Number(x.id) === produkId);
   if (!p || qty <= 0) return alert('Pilih produk dan jumlah yang valid');
@@ -326,14 +412,21 @@ async function simpanRestock(e) {
   btn.disabled = true;
   btn.textContent = 'Menyimpan…';
 
-  const { error } = await db.from('produk').update({ stok: stokSesudah }).eq('id', p.id);
+  const updatePayload = { stok: stokSesudah };
+  if (updateModal && hargaSatuan >= 0) {
+    updatePayload.harga_modal = hargaSatuan;
+  }
+
+  const { error } = await db.from('produk').update(updatePayload).eq('id', p.id);
   btn.disabled = false;
-  btn.textContent = 'Simpan Pergerakan Stok';
+  btn.textContent = 'Simpan Pergerakan Stok & Harga';
 
   if (error) return alert('Gagal memperbarui stok: ' + error.message);
 
-  await catatStokLog(p.id, p.nama_barang, jenis, delta, stokSebelum, stokSesudah, ket);
-  toast(`Stok ${p.nama_barang} diperbarui (${stokSebelum} -> ${stokSesudah})`);
+  const ketDenganHarga = `${ket} [HARGA:${hargaSatuan}]`;
+  await catatStokLog(p.id, p.nama_barang, jenis, delta, stokSebelum, stokSesudah, ketDenganHarga);
+
+  toast(`Stok ${p.nama_barang} diperbarui (${stokSebelum} -> ${stokSesudah}) • Total ${rp(qty * hargaSatuan)}`);
   $('form-restock').reset();
   await loadProduk();
   await loadStokLog();
@@ -346,26 +439,31 @@ async function loadStokLog() {
     .from('stok_log')
     .select('*')
     .order('created_at', { ascending: false })
-    .limit(120);
+    .limit(300);
 
   daftarStokLog = data || [];
 
   if (error || !daftarStokLog.length) {
-    tbody.innerHTML = `<tr><td colspan="${admin ? 7 : 6}" style="text-align:center;color:var(--muted);padding:14px">Belum ada catatan pergerakan stok.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="${admin ? 8 : 7}" style="text-align:center;color:var(--muted);padding:14px">Belum ada catatan pergerakan stok.</td></tr>`;
     return;
   }
 
   tbody.innerHTML = daftarStokLog.map(l => {
     const plus = l.qty_ubah > 0;
     const warna = plus ? '#137333' : 'var(--danger)';
+    const infoHarga = ekstrakInfoHargaStok(l);
     return `
       <tr>
         <td style="white-space:nowrap;font-size:12px">${formatWaktuWIB(l.created_at)}</td>
         <td><strong>${esc(l.nama_barang)}</strong></td>
         <td><span class="pay-tag">${esc(l.jenis.toUpperCase())}</span></td>
         <td style="font-weight:800;color:${warna}">${plus ? '+' : ''}${l.qty_ubah}</td>
+        <td>
+          <strong>${rp(infoHarga.totalHarga)}</strong><br>
+          <small style="color:var(--muted)">@${rp(infoHarga.hargaSatuan)}/item</small>
+        </td>
         <td>${l.stok_sebelum} &rarr; <strong>${l.stok_sesudah}</strong></td>
-        <td>${esc(l.keterangan || '-')}<br><small style="color:var(--muted)">Oleh: ${esc(l.oleh)}</small></td>
+        <td>${esc(infoHarga.ketBersih)}<br><small style="color:var(--muted)">Oleh: ${esc(l.oleh)}</small></td>
         ${admin ? `<td><button type="button" class="btn-del" data-hapus-stoklog-id="${esc(l.id)}">Hapus</button></td>` : ''}
       </tr>
     `;
@@ -382,6 +480,7 @@ async function hapusSatuStokLog(id) {
   if (error) return alert('Gagal menghapus catatan stok: ' + error.message);
 
   await loadStokLog();
+  renderRekapStokHarga();
   alert('Catatan riwayat stok berhasil dihapus.');
 }
 
@@ -400,6 +499,7 @@ async function hapusSemuaStokLog() {
     if (error) throw error;
 
     await loadStokLog();
+    renderRekapStokHarga();
     alert('Semua riwayat pergerakan stok berhasil dihapus.');
   } catch (e) {
     alert('Gagal menghapus semua riwayat stok: ' + e.message);
@@ -407,6 +507,280 @@ async function hapusSemuaStokLog() {
     btn.disabled = false;
     btn.textContent = 'Hapus Semua Riwayat';
   }
+}
+
+// --- TAB 2: HITUNG STOK BARANG MASUK & KELUAR BESERTA HARGANYA ---
+function renderRekapStokHarga() {
+  const filterProd = $('rekap-stok-filter-produk') ? $('rekap-stok-filter-produk').value : 'semua';
+  const filterTgl = $('rekap-stok-tgl') ? $('rekap-stok-tgl').value : '';
+
+  const logTerfilter = daftarStokLog.filter(l => {
+    if (filterProd !== 'semua' && String(l.produk_id) !== String(filterProd)) return false;
+    if (filterTgl && getTanggalWIB(l.created_at) !== filterTgl) return false;
+    return true;
+  });
+
+  let totalMasukQty = 0;
+  let totalMasukRp = 0;
+  let totalKeluarQty = 0;
+  let totalKeluarRp = 0;
+
+  const perProduk = {};
+  const listProdukDitampilkan = filterProd === 'semua'
+    ? daftarProduk
+    : daftarProduk.filter(p => String(p.id) === String(filterProd));
+
+  listProdukDitampilkan.forEach(p => {
+    perProduk[p.nama_barang] = {
+      nama: p.nama_barang,
+      hargaModal: Number(p.harga_modal) || 0,
+      sisaStok: Number(p.stok) || 0,
+      masukQty: 0,
+      masukRp: 0,
+      keluarQty: 0,
+      keluarRp: 0
+    };
+  });
+
+  logTerfilter.forEach(l => {
+    const qtyUbah = Number(l.qty_ubah) || 0;
+    const qtyAbs = Math.abs(qtyUbah);
+    const infoHarga = ekstrakInfoHargaStok(l);
+
+    if (!perProduk[l.nama_barang]) {
+      perProduk[l.nama_barang] = {
+        nama: l.nama_barang,
+        hargaModal: infoHarga.hargaSatuan,
+        sisaStok: 0,
+        masukQty: 0,
+        masukRp: 0,
+        keluarQty: 0,
+        keluarRp: 0
+      };
+    }
+
+    if (qtyUbah > 0) {
+      totalMasukQty += qtyAbs;
+      totalMasukRp += infoHarga.totalHarga;
+      perProduk[l.nama_barang].masukQty += qtyAbs;
+      perProduk[l.nama_barang].masukRp += infoHarga.totalHarga;
+    } else if (qtyUbah < 0) {
+      totalKeluarQty += qtyAbs;
+      totalKeluarRp += infoHarga.totalHarga;
+      perProduk[l.nama_barang].keluarQty += qtyAbs;
+      perProduk[l.nama_barang].keluarRp += infoHarga.totalHarga;
+    }
+  });
+
+  let totalAsetQty = 0;
+  let totalAsetRp = 0;
+  Object.values(perProduk).forEach(item => {
+    totalAsetQty += item.sisaStok;
+    totalAsetRp += item.sisaStok * item.hargaModal;
+  });
+
+  const selisihQty = totalMasukQty - totalKeluarQty;
+  const selisihRp = totalMasukRp - totalKeluarRp;
+
+  $('rs-sum-masuk-qty').textContent = `${totalMasukQty} item`;
+  $('rs-sum-masuk-rp').textContent = `Nilai Masuk: ${rp(totalMasukRp)}`;
+  $('rs-sum-keluar-qty').textContent = `${totalKeluarQty} item`;
+  $('rs-sum-keluar-rp').textContent = `Nilai Keluar: ${rp(totalKeluarRp)}`;
+  $('rs-sum-selisih-qty').textContent = `${selisihQty >= 0 ? '+' : ''}${selisihQty} item`;
+  $('rs-sum-selisih-rp').textContent = `Selisih Nilai: ${selisihRp >= 0 ? '+' : '-'}${rp(Math.abs(selisihRp))}`;
+  $('rs-sum-aset-rp').textContent = rp(totalAsetRp);
+  $('rs-sum-aset-qty').textContent = `${totalAsetQty} item tersedia di stok`;
+
+  const tbody = $('tabel-rekap-stok-harga');
+  const rows = Object.values(perProduk);
+  if (!rows.length) {
+    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--muted);padding:14px">Belum ada data produk atau pergerakan stok.</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = rows.map(r => `
+    <tr>
+      <td><strong>${esc(r.nama)}</strong></td>
+      <td>${rp(r.hargaModal)}</td>
+      <td style="color:#137333"><strong>+${r.masukQty} item</strong><br><small>${rp(r.masukRp)}</small></td>
+      <td style="color:var(--danger)"><strong>-${r.keluarQty} item</strong><br><small>${rp(r.keluarRp)}</small></td>
+      <td><strong>${r.sisaStok}</strong> item</td>
+      <td><strong>${rp(r.sisaStok * r.hargaModal)}</strong></td>
+    </tr>
+  `).join('');
+}
+
+// --- TAB 3: HITUNG LABA KOTOR & LABA BERSIH (INPUT BAHAN PER KELOMPOK & PER ITEM) ---
+async function sinkronOmzetUntukLaba() {
+  const sumber = $('lb-sumber-omzet') ? $('lb-sumber-omzet').value : 'hari_ini';
+  if (sumber === 'manual') {
+    hitungLabaKotorBersih();
+    return;
+  }
+
+  const { data } = await db
+    .from('transaksi')
+    .select('total_harga, status, created_at')
+    .neq('status', 'void');
+
+  const hariIni = getTanggalWIB();
+  const bulanIni = getBulanWIB();
+  let omzet = 0;
+
+  (data || []).forEach(t => {
+    if (sumber === 'hari_ini' && getTanggalWIB(t.created_at) !== hariIni) return;
+    if (sumber === 'bulan_ini' && getBulanWIB(t.created_at) !== bulanIni) return;
+    omzet += Number(t.total_harga) || 0;
+  });
+
+  if ($('lb-omzet-nominal')) $('lb-omzet-nominal').value = omzet;
+  hitungLabaKotorBersih();
+}
+
+function tambahBahanLaba(e) {
+  e.preventDefault();
+  const kelompok = $('bh-kelompok').value.trim() || 'Umum';
+  const nama = $('bh-nama').value.trim();
+  const qty = Number($('bh-qty').value) || 0;
+  const satuan = $('bh-satuan').value.trim() || 'pcs';
+  const harga = Number($('bh-harga').value) || 0;
+  const jenisBiaya = $('bh-jenis-biaya').value;
+
+  if (!nama || qty <= 0) return alert('Masukkan nama bahan dan jumlah yang valid.');
+
+  daftarBahanLaba.push({
+    id: 'bh_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+    kelompok,
+    nama,
+    qty,
+    satuan,
+    harga,
+    jenisBiaya,
+    aktif: true
+  });
+
+  simpanStateBahanLaba();
+  $('bh-nama').value = '';
+  $('bh-qty').value = 1;
+  $('bh-harga').value = '';
+  renderDaftarBahanLaba();
+}
+
+function hitungLabaKotorBersih() {
+  const omzet = Number($('lb-omzet-nominal') ? $('lb-omzet-nominal').value : 0) || 0;
+
+  let totalBahanBaku = 0;
+  let totalOperasional = 0;
+
+  daftarBahanLaba.forEach(item => {
+    if (!item.aktif) return;
+    const sub = (Number(item.qty) || 0) * (Number(item.harga) || 0);
+    if (item.jenisBiaya === 'operasional') totalOperasional += sub;
+    else totalBahanBaku += sub;
+  });
+
+  const labaKotor = omzet - totalBahanBaku;
+  const labaBersih = labaKotor - totalOperasional;
+  const marginKotor = omzet > 0 ? ((labaKotor / omzet) * 100).toFixed(1) : '0';
+
+  if ($('lb-hasil-omzet')) $('lb-hasil-omzet').textContent = rp(omzet);
+  if ($('lb-hasil-hpp')) $('lb-hasil-hpp').textContent = rp(totalBahanBaku);
+  if ($('lb-hasil-kotor')) {
+    $('lb-hasil-kotor').textContent = (labaKotor < 0 ? '- ' : '') + rp(Math.abs(labaKotor));
+    $('lb-hasil-kotor').style.color = labaKotor < 0 ? 'var(--danger)' : '#137333';
+  }
+  if ($('lb-margin-kotor')) $('lb-margin-kotor').textContent = `Margin Kotor: ${marginKotor}%`;
+  if ($('lb-hasil-bersih')) {
+    $('lb-hasil-bersih').textContent = (labaBersih < 0 ? '- ' : '') + rp(Math.abs(labaBersih));
+  }
+  if ($('lb-info-ops')) $('lb-info-ops').textContent = `Biaya Operasional Terpilih: ${rp(totalOperasional)}`;
+}
+
+function renderDaftarBahanLaba() {
+  const wadah = $('wadah-kelompok-bahan');
+  if (!wadah) return;
+
+  hitungLabaKotorBersih();
+
+  if (!daftarBahanLaba.length) {
+    wadah.innerHTML = '<div class="empty" style="border:1px dashed var(--line);border-radius:10px;padding:18px">Belum ada item bahan/biaya. Tambahkan item di atas berdasarkan kelompok untuk menghitung laba kotor & laba bersih.</div>';
+    return;
+  }
+
+  // Kelompokkan item berdasarkan nama kelompok
+  const mapKelompok = {};
+  daftarBahanLaba.forEach(item => {
+    const k = item.kelompok || 'Umum';
+    if (!mapKelompok[k]) mapKelompok[k] = [];
+    mapKelompok[k].push(item);
+  });
+
+  wadah.innerHTML = Object.entries(mapKelompok).map(([namaKelompok, items]) => {
+    const semuaAktif = items.every(i => i.aktif);
+    const totalKelompokAktif = items
+      .filter(i => i.aktif)
+      .reduce((acc, i) => acc + (Number(i.qty) || 0) * (Number(i.harga) || 0), 0);
+    const totalKelompokSemua = items
+      .reduce((acc, i) => acc + (Number(i.qty) || 0) * (Number(i.harga) || 0), 0);
+
+    return `
+      <div class="group-calc-card">
+        <div class="group-calc-head">
+          <label style="display:flex;align-items:center;gap:8px;margin:0;cursor:pointer;color:#111111;font-weight:800;font-size:14px">
+            <input type="checkbox" data-toggle-kelompok="${esc(namaKelompok)}" ${semuaAktif ? 'checked' : ''} style="width:17px;height:17px;accent-color:#111111">
+            <span>Kelompok: ${esc(namaKelompok)}</span>
+          </label>
+          <div style="text-align:right">
+            <span style="font-size:12px;color:var(--muted)">Subtotal Terpilih:</span>
+            <strong style="font-size:15px;margin-left:4px">${rp(totalKelompokAktif)}</strong>
+            ${totalKelompokAktif !== totalKelompokSemua ? `<br><small style="color:var(--muted)">Total semua item kelompok: ${rp(totalKelompokSemua)}</small>` : ''}
+          </div>
+        </div>
+        <div class="tbl-wrap" style="margin-top:8px">
+          <table class="tbl">
+            <thead>
+              <tr>
+                <th style="width:36px">Hitung</th>
+                <th>Nama Item</th>
+                <th>Jenis</th>
+                <th>Qty × Harga Satuan</th>
+                <th>Subtotal Item</th>
+                <th>Aksi Mandiri</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${items.map(it => {
+                const sub = (Number(it.qty) || 0) * (Number(it.harga) || 0);
+                return `
+                  <tr style="${it.aktif ? '' : 'opacity:0.55'}">
+                    <td>
+                      <input type="checkbox" data-toggle-item="${esc(it.id)}" ${it.aktif ? 'checked' : ''} style="width:16px;height:16px;accent-color:#111111">
+                    </td>
+                    <td><strong>${esc(it.nama)}</strong></td>
+                    <td><span class="pay-tag">${it.jenisBiaya === 'operasional' ? 'Operasional' : 'Bahan / HPP'}</span></td>
+                    <td>
+                      <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap">
+                        <input type="number" step="any" min="0.01" value="${it.qty}" data-edit-qty="${esc(it.id)}" class="inp-mini-num">
+                        <span>${esc(it.satuan)} × Rp</span>
+                        <input type="number" min="0" value="${it.harga}" data-edit-harga="${esc(it.id)}" class="inp-mini-num" style="width:86px">
+                      </div>
+                    </td>
+                    <td><strong>${rp(sub)}</strong></td>
+                    <td>
+                      <div class="act-btns">
+                        <button type="button" class="btn-edit" data-hitung-mandiri-id="${esc(it.id)}" title="Hitung item ini saja">Hitung Sendiri</button>
+                        <button type="button" class="btn-del" data-hapus-bahan-id="${esc(it.id)}">Hapus</button>
+                      </div>
+                    </td>
+                  </tr>
+                `;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+  }).join('');
 }
 
 // Pratinjau foto saat dipilih dari galeri/kamera
@@ -449,9 +823,23 @@ $('tabel-kelola').addEventListener('click', e => {
   if (b.dataset.aksi === 'hapus') hapusProduk(id);
 });
 
-if ($('btn-buka-restock')) $('btn-buka-restock').addEventListener('click', () => bukaModalRestock());
-if ($('btn-lihat-belanja')) $('btn-lihat-belanja').addEventListener('click', () => bukaModalRestock());
+// Event Listener Drawer & Modal Restock + Rekap Stok + Laba
+if ($('btn-buka-restock')) $('btn-buka-restock').addEventListener('click', () => bukaModalRestock(null, 'input'));
+if ($('btn-buka-hitung-stok')) $('btn-buka-hitung-stok').addEventListener('click', () => bukaModalRestock(null, 'rekap'));
+if ($('btn-buka-laba')) $('btn-buka-laba').addEventListener('click', () => bukaModalRestock(null, 'laba'));
+if ($('btn-lihat-belanja')) $('btn-lihat-belanja').addEventListener('click', () => bukaModalRestock(null, 'input'));
 if ($('btn-tutup-restock')) $('btn-tutup-restock').addEventListener('click', () => $('modal-restock').close());
+
+if ($('stok-subtabs')) {
+  $('stok-subtabs').addEventListener('click', e => {
+    const b = e.target.closest('button[data-stok-tab]');
+    if (b) pilihTabStokModal(b.dataset.stokTab);
+  });
+}
+
+if ($('rs-produk')) $('rs-produk').addEventListener('change', isiHargaDefaultRestock);
+if ($('rs-qty')) $('rs-qty').addEventListener('input', hitungTotalHargaInputRestock);
+if ($('rs-harga')) $('rs-harga').addEventListener('input', hitungTotalHargaInputRestock);
 if ($('form-restock')) $('form-restock').addEventListener('submit', simpanRestock);
 if ($('btn-hapus-semua-stoklog')) $('btn-hapus-semua-stoklog').addEventListener('click', hapusSemuaStokLog);
 if ($('tabel-stok-log')) {
@@ -466,6 +854,98 @@ if ($('tabel-belanja')) {
     if (!b) return;
     $('rs-produk').value = b.dataset.pilihRestock;
     $('rs-jenis').value = 'restock';
+    isiHargaDefaultRestock();
     $('rs-qty').focus();
+  });
+}
+
+// Event Listener Filter Tab 2 (Rekap Stok & Harga)
+if ($('rekap-stok-filter-produk')) $('rekap-stok-filter-produk').addEventListener('change', renderRekapStokHarga);
+if ($('rekap-stok-tgl')) $('rekap-stok-tgl').addEventListener('change', renderRekapStokHarga);
+if ($('btn-reset-filter-rekap-stok')) {
+  $('btn-reset-filter-rekap-stok').addEventListener('click', () => {
+    $('rekap-stok-filter-produk').value = 'semua';
+    $('rekap-stok-tgl').value = '';
+    renderRekapStokHarga();
+  });
+}
+
+// Event Listener Tab 3 (Hitung Laba Kotor & Laba Bersih)
+if ($('lb-sumber-omzet')) $('lb-sumber-omzet').addEventListener('change', sinkronOmzetUntukLaba);
+if ($('btn-sync-omzet-kasir')) $('btn-sync-omzet-kasir').addEventListener('click', sinkronOmzetUntukLaba);
+if ($('lb-omzet-nominal')) $('lb-omzet-nominal').addEventListener('input', hitungLabaKotorBersih);
+if ($('form-bahan-laba')) $('form-bahan-laba').addEventListener('submit', tambahBahanLaba);
+if ($('btn-reset-bahan-laba')) {
+  $('btn-reset-bahan-laba').addEventListener('click', () => {
+    if (!daftarBahanLaba.length) return;
+    if (!confirm('Hapus semua daftar item bahan & biaya?')) return;
+    daftarBahanLaba = [];
+    simpanStateBahanLaba();
+    renderDaftarBahanLaba();
+  });
+}
+if ($('wadah-kelompok-bahan')) {
+  $('wadah-kelompok-bahan').addEventListener('change', e => {
+    const chkKelompok = e.target.closest('input[data-toggle-kelompok]');
+    if (chkKelompok) {
+      const namaKel = chkKelompok.dataset.toggleKelompok;
+      const status = chkKelompok.checked;
+      daftarBahanLaba.forEach(it => {
+        if ((it.kelompok || 'Umum') === namaKel) it.aktif = status;
+      });
+      simpanStateBahanLaba();
+      renderDaftarBahanLaba();
+      return;
+    }
+
+    const chkItem = e.target.closest('input[data-toggle-item]');
+    if (chkItem) {
+      const item = daftarBahanLaba.find(x => x.id === chkItem.dataset.toggleItem);
+      if (item) item.aktif = chkItem.checked;
+      simpanStateBahanLaba();
+      renderDaftarBahanLaba();
+      return;
+    }
+
+    const inpQty = e.target.closest('input[data-edit-qty]');
+    if (inpQty) {
+      const item = daftarBahanLaba.find(x => x.id === inpQty.dataset.editQty);
+      if (item) item.qty = Math.max(0.01, Number(inpQty.value) || 0);
+      simpanStateBahanLaba();
+      renderDaftarBahanLaba();
+      return;
+    }
+
+    const inpHarga = e.target.closest('input[data-edit-harga]');
+    if (inpHarga) {
+      const item = daftarBahanLaba.find(x => x.id === inpHarga.dataset.editHarga);
+      if (item) item.harga = Math.max(0, Number(inpHarga.value) || 0);
+      simpanStateBahanLaba();
+      renderDaftarBahanLaba();
+    }
+  });
+
+  $('wadah-kelompok-bahan').addEventListener('click', e => {
+    const btnHapus = e.target.closest('button[data-hapus-bahan-id]');
+    if (btnHapus) {
+      daftarBahanLaba = daftarBahanLaba.filter(x => x.id !== btnHapus.dataset.hapusBahanId);
+      simpanStateBahanLaba();
+      renderDaftarBahanLaba();
+      return;
+    }
+
+    const btnMandiri = e.target.closest('button[data-hitung-mandiri-id]');
+    if (btnMandiri) {
+      const idTarget = btnMandiri.dataset.hitungMandiriId;
+      const target = daftarBahanLaba.find(x => x.id === idTarget);
+      if (!target) return;
+      daftarBahanLaba.forEach(it => {
+        it.aktif = it.id === idTarget;
+      });
+      simpanStateBahanLaba();
+      renderDaftarBahanLaba();
+      const sub = (Number(target.qty) || 0) * (Number(target.harga) || 0);
+      toast(`Menghitung mandiri "${target.nama}": ${target.qty} ${target.satuan} × ${rp(target.harga)} = ${rp(sub)}`);
+    }
   });
 }
