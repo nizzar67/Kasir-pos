@@ -320,33 +320,79 @@ table.tbl tr:last-child td{border-bottom:0}
 }
 
 @media (prefers-reduced-motion:reduce){.skeleton{animation:none}}
-/* Accordion Sub-Menu Stok & Restock (Hitam Putih Minimalis) */
+
+/* Accordion Sub-Menu Stok & Restock (Hitam Putih Minimalis + Animasi) */
+.drawer-accordion {
+  width: 100%;
+}
 .drawer-accordion-toggle {
+  width: 100%;
   display: flex;
+  flex-direction: row;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 10px;
+  text-align: left;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid #d4d4d4;
+  background: #ffffff;
+  color: #111111;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.drawer-accordion-toggle:hover {
+  background: #f5f5f5;
+  border-color: #111111;
+}
+.drawer-accordion-toggle .dat-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.drawer-accordion-toggle .di-title {
+  display: block;
+  font-weight: 800;
+  font-size: 14px;
+  color: #111111;
+}
+.drawer-accordion-toggle .di-sub {
+  display: block;
+  font-size: 12px;
+  color: #666666;
+  line-height: 1.3;
 }
 .drawer-accordion-toggle .drawer-arrow {
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 800;
   color: #111111;
-  transition: transform 0.2s ease;
+  transition: transform 0.25s ease;
   flex-shrink: 0;
 }
 .drawer-accordion-toggle[aria-expanded="true"] .drawer-arrow {
   transform: rotate(180deg);
 }
+
+/* Animasi Dropdown Sub-Menu */
 .drawer-submenu {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  margin-top: 6px;
   padding-left: 12px;
   border-left: 2px solid #111111;
+  overflow: hidden;
+  max-height: 0;
+  opacity: 0;
+  margin-top: 0;
+  pointer-events: none;
+  transition: max-height 0.3s ease, opacity 0.25s ease, margin-top 0.25s ease;
 }
-.drawer-submenu[hidden] {
-  display: none !important;
+.drawer-submenu.open {
+  max-height: 320px;
+  opacity: 1;
+  margin-top: 6px;
+  pointer-events: auto;
 }
 .drawer-subitem {
   width: 100%;
