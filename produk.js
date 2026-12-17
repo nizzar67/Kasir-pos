@@ -314,20 +314,23 @@ function ekstrakInfoHargaStok(logItem) {
   };
 }
 
-// --- NAVIGASI TAB DI MODAL RESTOCK, REKAP STOK & LABA ---
+// --- TUTUP DRAWER HELPER ---
+function tutupDrawerStok() {
+  if ($('side-drawer')) $('side-drawer').hidden = true;
+  if ($('drawer-backdrop')) $('drawer-backdrop').hidden = true;
+}
+
+// --- NAVIGASI BAGIAN DI MODAL RESTOCK, REKAP STOK, LABA & REFERENSI ---
 function pilihTabStokModal(tabName) {
   const tabs = ['input', 'rekap', 'laba', 'ref-hpp', 'ref-oktober'];
   tabs.forEach(t => {
     const el = $('tab-stok-' + t);
     if (el) el.hidden = t !== tabName;
   });
-  document.querySelectorAll('#stok-subtabs .sub-tab').forEach(btn => {
-    btn.classList.toggle('active', btn.dataset.stokTab === tabName);
-  });
 
-  if (tabName === 'input') $('judul-modal-stok').textContent = 'Restock & Riwayat Stok';
+  if (tabName === 'input') $('judul-modal-stok').textContent = 'Input Stok & Log';
   if (tabName === 'rekap') {
-    $('judul-modal-stok').textContent = 'Rekap Stok Masuk/Keluar & Harga';
+    $('judul-modal-stok').textContent = 'Rekap Stok & Harga';
     renderRekapStokHarga();
   }
   if (tabName === 'laba') {
@@ -532,7 +535,7 @@ async function hapusSemuaStokLog() {
   }
 }
 
-// --- TAB 2: HITUNG STOK BARANG MASUK & KELUAR BESERTA HARGANYA ---
+// --- REKAP STOK: HITUNG STOK BARANG MASUK & KELUAR BESERTA HARGANYA ---
 function renderRekapStokHarga() {
   const filterProd = $('rekap-stok-filter-produk') ? $('rekap-stok-filter-produk').value : 'semua';
   const filterTgl = $('rekap-stok-tgl') ? $('rekap-stok-tgl').value : '';
@@ -633,7 +636,7 @@ function renderRekapStokHarga() {
   `).join('');
 }
 
-// --- TAB 3: HITUNG LABA KOTOR & LABA BERSIH (INPUT BAHAN PER KELOMPOK & PER ITEM) ---
+// --- HITUNG LABA KOTOR & LABA BERSIH (INPUT BAHAN PER KELOMPOK & PER ITEM) ---
 async function sinkronOmzetUntukLaba() {
   const sumber = $('lb-sumber-omzet') ? $('lb-sumber-omzet').value : 'hari_ini';
   if (sumber === 'manual') {
@@ -824,7 +827,7 @@ $('btn-hapus-foto').addEventListener('click', () => {
   $('btn-hapus-foto').hidden = true;
 });
 
-// Event Listener Produk, Kelola & Restock
+// Event Listener Produk & Kelola
 $('cari').addEventListener('input', renderProduk);
 $('btn-buka-kelola').addEventListener('click', () => {
   if (!isAdmin()) return toast('Akses ditolak: Khusus Admin');
@@ -846,18 +849,32 @@ $('tabel-kelola').addEventListener('click', e => {
   if (b.dataset.aksi === 'hapus') hapusProduk(id);
 });
 
-// Event Listener Drawer & Modal Restock + Rekap Stok + Laba
-if ($('btn-buka-restock')) $('btn-buka-restock').addEventListener('click', () => bukaModalRestock(null, 'input'));
-if ($('btn-buka-laba')) $('btn-buka-laba').addEventListener('click', () => bukaModalRestock(null, 'laba'));
-if ($('btn-lihat-belanja')) $('btn-lihat-belanja').addEventListener('click', () => bukaModalRestock(null, 'input'));
-if ($('btn-tutup-restock')) $('btn-tutup-restock').addEventListener('click', () => $('modal-restock').close());
+// Event Listener Accordion Stok & Restock di Drawer
+if ($('btn-toggle-restock-menu') && $('submenu-restock')) {
+  $('btn-toggle-restock-menu').addEventListener('click', () => {
+    const submenu = $('submenu-restock');
+    const willOpen = submenu.hidden;
+    submenu.hidden = !willOpen;
+    $('btn-toggle-restock-menu').setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+  });
 
-if ($('stok-subtabs')) {
-  $('stok-subtabs').addEventListener('click', e => {
-    const b = e.target.closest('button[data-stok-tab]');
-    if (b) pilihTabStokModal(b.dataset.stokTab);
+  $('submenu-restock').addEventListener('click', e => {
+    const btn = e.target.closest('button[data-open-stok-tab]');
+    if (!btn) return;
+    tutupDrawerStok();
+    bukaModalRestock(null, btn.dataset.openStokTab);
   });
 }
+
+// Event Listener Tombol Terpisah Laba, Banner & Tutup Modal
+if ($('btn-buka-laba')) {
+  $('btn-buka-laba').addEventListener('click', () => {
+    tutupDrawerStok();
+    bukaModalRestock(null, 'laba');
+  });
+}
+if ($('btn-lihat-belanja')) $('btn-lihat-belanja').addEventListener('click', () => bukaModalRestock(null, 'input'));
+if ($('btn-tutup-restock')) $('btn-tutup-restock').addEventListener('click', () => $('modal-restock').close());
 
 if ($('rs-produk')) $('rs-produk').addEventListener('change', isiHargaDefaultRestock);
 if ($('rs-qty')) $('rs-qty').addEventListener('input', hitungTotalHargaInputRestock);
@@ -881,7 +898,7 @@ if ($('tabel-belanja')) {
   });
 }
 
-// Event Listener Filter Tab 2 (Rekap Stok & Harga)
+// Event Listener Filter Rekap Stok & Harga
 if ($('rekap-stok-filter-produk')) $('rekap-stok-filter-produk').addEventListener('change', renderRekapStokHarga);
 if ($('rekap-stok-tgl')) $('rekap-stok-tgl').addEventListener('change', renderRekapStokHarga);
 if ($('btn-reset-filter-rekap-stok')) {
@@ -892,7 +909,7 @@ if ($('btn-reset-filter-rekap-stok')) {
   });
 }
 
-// Event Listener Tab 3 (Hitung Laba Kotor & Laba Bersih)
+// Event Listener Hitung Laba Kotor & Laba Bersih
 if ($('lb-sumber-omzet')) $('lb-sumber-omzet').addEventListener('change', sinkronOmzetUntukLaba);
 if ($('btn-sync-omzet-kasir')) $('btn-sync-omzet-kasir').addEventListener('click', sinkronOmzetUntukLaba);
 if ($('lb-omzet-nominal')) $('lb-omzet-nominal').addEventListener('input', hitungLabaKotorBersih);
@@ -972,8 +989,7 @@ if ($('wadah-kelompok-bahan')) {
   });
 }
 
-
-// --- SUB-MENU 4: REFERENSI MENU & HPP (TANPA HARGA OTOMATIS, OVERWRITE JIKA DUPLIKAT) ---
+// --- REFERENSI MENU & HPP (TANPA HARGA OTOMATIS, OVERWRITE JIKA DUPLIKAT) ---
 function renderReferensiHpp() {
   const selKat = $('ref-hpp-kategori');
   const tbody = $('tabel-ref-hpp');
@@ -1036,7 +1052,6 @@ async function terapkanMenuHppKeProduk(kat, idx) {
     p => String(p.nama_barang || '').trim().toLowerCase() === item.nama.trim().toLowerCase()
   );
 
-  // Buka dialog konfirmasi harga manual (tidak otomatis)
   const labelAksi = existing
     ? `Menu "${item.nama}" sudah ada. Data lama akan diganti.`
     : `Tambahkan menu baru "${item.nama}" (${kat}).`;
@@ -1075,7 +1090,7 @@ async function terapkanMenuHppKeProduk(kat, idx) {
   renderReferensiHpp();
 }
 
-// --- SUB-MENU 5: REFERENSI ARUS KAS & PENGELUARAN OKTOBER 2026 ---
+// --- REFERENSI ARUS KAS & PENGELUARAN OKTOBER 2026 ---
 function renderReferensiOktober() {
   if ($('okt-saldo-awal')) $('okt-saldo-awal').textContent = rp(REF_OKTOBER_2026.saldo_awal);
   if ($('okt-pemasukan')) $('okt-pemasukan').textContent = rp(REF_OKTOBER_2026.total_pemasukan);
@@ -1112,7 +1127,7 @@ function renderReferensiOktober() {
     : `<tr><td colspan="${admin ? 3 : 2}" style="text-align:center;color:var(--muted);padding:14px">Tidak ada item pengeluaran untuk filter ini.</td></tr>`;
 }
 
-// Event Listener Sub-Menu 4 (Ref HPP)
+// Event Listener Ref HPP
 if ($('ref-hpp-kategori')) $('ref-hpp-kategori').addEventListener('change', renderReferensiHpp);
 if ($('ref-hpp-cari')) $('ref-hpp-cari').addEventListener('input', renderReferensiHpp);
 if ($('tabel-ref-hpp')) {
@@ -1124,7 +1139,7 @@ if ($('tabel-ref-hpp')) {
   });
 }
 
-// Event Listener Sub-Menu 5 (Ref Oktober 2026)
+// Event Listener Ref Oktober 2026
 if ($('ref-okt-kategori')) $('ref-okt-kategori').addEventListener('change', renderReferensiOktober);
 if ($('ref-okt-cari')) $('ref-okt-cari').addEventListener('input', renderReferensiOktober);
 if ($('tabel-ref-okt')) {
