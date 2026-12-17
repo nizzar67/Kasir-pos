@@ -1,4 +1,9 @@
 let daftarStokLog = [];
+
+// --- DATA REFERENSI RESTOCK (HPP d'Drinks & OKTOBER 2026 — TANPA HARGA OTOMATIS) ---
+const REF_HPP_MENU = {"TEH": [{"nama": "ORIGINAL TEH", "bahan": ["Teh", "Gula", "Air", "Gelas Cup", "Sedotan", "Plastik Pres", "Kresek", "Es Batu", "Listrik, Gas", "Tenaga"]}, {"nama": "TEH RASA", "bahan": ["Teh", "Gula", "Air", "Gelas Cup", "Sedotan", "Plastik Pres", "Kresek", "Es Batu", "Serbuk Rasa", "Listrik, gas", "Tenaga"]}, {"nama": "MILK TEH", "bahan": ["Teh", "Gula", "Air", "Gelas Cup", "Sedotan", "Plastik Pres", "Kresek", "Es Batu", "SKM", "Listrik, gas", "Tenaga"]}, {"nama": "BENG BENG TEA", "bahan": ["Teh", "Gula", "Air", "Gelas Cup", "Sedotan", "Plastik Pres", "Kresek", "Es Batu", "Beng-beng", "Listrik, gas", "Tenaga"]}, {"nama": "CAPPUCINO TEA", "bahan": ["Teh", "Gula", "Air", "Gelas Cup", "Sedotan", "Plastik Pres", "Kresek", "Es Batu", "Caphucino", "Listrik, gas", "Tenaga"]}, {"nama": "YAKULT TEA", "bahan": ["Teh", "Gula", "Air", "Gelas Cup", "Sedotan", "Plastik Pres", "Kresek", "Es Batu", "Yakult", "Listrik, gas", "Tenaga"]}, {"nama": "MILO TEA", "bahan": ["Teh", "Gula", "Air", "Gelas Cup", "Sedotan", "Plastik Pres", "Kresek", "Es Batu", "Milo", "Listrik, gas", "Tenaga"]}, {"nama": "JELLY TEA", "bahan": ["Teh", "Gula", "Air", "Gelas Cup", "Sedotan", "Plastik Pres", "Kresek", "Es Batu", "Jelly", "Listrik, gas", "Tenaga"]}], "CREAMY": [{"nama": "GREENTEA LATTE", "bahan": ["Serbuk Greentea", "Krimer", "Air", "Gelas Cup", "Sedotan", "Plastik Pres", "Kresek", "Es Batu", "SKM", "Listrik, Gas", "Tenaga"]}, {"nama": "RED VELVET", "bahan": ["Serbuk Red Velvet", "Krimer", "Air", "Gelas Cup", "Sedotan", "Plastik Pres", "Kresek", "Es Batu", "SKM", "Listrik, Gas", "Tenaga"]}, {"nama": "TARO CREAMY LATTE", "bahan": ["Serbuk Taro", "Krimer", "Air", "Gelas Cup", "Sedotan", "Plastik Pres", "Kresek", "Es Batu", "SKM", "Listrik, Gas", "Tenaga"]}], "SEGER": [{"nama": "MELON SELASIH", "bahan": ["Marjan Melon", "Gula", "Air", "Gelas Cup", "Sedotan", "Plastik Pres", "Kresek", "Es Batu", "Selasih + Jeruk Nipis", "Listrik, Gas", "Tenaga"]}, {"nama": "MELON YAKULT", "bahan": ["Marjan Melon", "Gula", "Air", "Gelas Cup", "Sedotan", "Plastik Pres", "Kresek", "Es Batu", "Yakult", "Listrik, Gas", "Tenaga"]}, {"nama": "ES JERUK PERAS", "bahan": ["Jeruk peras", "Gula", "Air", "Gelas Cup", "Sedotan", "Plastik Pres", "Kresek", "Es Batu", "Listrik, Gas", "Tenaga"]}], "MILKY": [{"nama": "MILK / CHOCO MILK", "bahan": ["Krimer", "Air", "Gelas Cup", "Sedotan", "Plastik Pres", "Kresek", "Es Batu", "SKM", "Listrik, Gas", "Tenaga"]}, {"nama": "JELLY MILK/ CHOCO", "bahan": ["Krimer", "Air", "Gelas Cup", "Sedotan", "Plastik Pres", "Kresek", "Es Batu", "SKM", "Jelly", "Listrik, Gas", "Tenaga"]}, {"nama": "OREO MILK/CHOCO", "bahan": ["Krimer", "Air", "Gelas Cup", "Sedotan", "Plastik Pres", "Kresek", "Es Batu", "SKM", "Oreo", "Listrik, Gas", "Tenaga"]}, {"nama": "OREO JELLY MILK/ CHOCO", "bahan": ["Krimer", "Air", "Gelas Cup", "Sedotan", "Plastik Pres", "Kresek", "Es Batu", "SKM", "Jelly", "Oreo", "Listrik, Gas", "Tenaga"]}], "JELLY": [{"nama": "MILO JELLY", "bahan": ["Gula", "Air", "Gelas Cup", "Sedotan", "Plastik Pres", "Kresek", "Es Batu", "SKM", "Milo", "Jelly", "Listrik, Gas", "Tenaga"]}, {"nama": "MILO TANPA JELLY", "bahan": ["Gula", "Air", "Gelas Cup", "Sedotan", "Plastik Pres", "Kresek", "Es Batu", "SKM", "Milo", "Listrik, Gas", "Tenaga"]}, {"nama": "MANGGA JELLY", "bahan": ["Krimer", "Air", "Gelas Cup", "Sedotan", "Plastik Pres", "Kresek", "Es Batu", "SKM", "Serbuk Mangga", "Jelly", "Listrik, Gas", "Tenaga"]}, {"nama": "MANGGA TANPA JELLY", "bahan": ["Krimer", "Air", "Gelas Cup", "Sedotan", "Plastik Pres", "Kresek", "Es Batu", "SKM", "Serbuk Mangga", "Listrik, Gas", "Tenaga"]}, {"nama": "STROBERI JELLY", "bahan": ["Air", "Gelas Cup", "Sedotan", "Plastik Pres", "Kresek", "Es Batu", "SKM", "Serbuk stroberi", "Jelly", "Cimory", "Listrik, Gas", "Tenaga"]}, {"nama": "STROBERI TANPA JELLY", "bahan": ["Air", "Gelas Cup", "Sedotan", "Plastik Pres", "Kresek", "Es Batu", "SKM", "Serbuk stroberi", "Cimory", "Listrik, Gas", "Tenaga"]}], "SASHET": [{"nama": "ES COKLAT", "bahan": ["Champion", "Air", "Gelas Cup", "Sedotan", "Plastik Pres", "Kresek", "Es Batu", "SKM", "Listrik, Gas", "Tenaga"]}, {"nama": "BENG BENG", "bahan": ["Beng beng", "Air", "Gelas Cup", "Sedotan", "Plastik Pres", "Kresek", "Es Batu", "Gula", "Listrik, Gas", "Tenaga"]}, {"nama": "CHOCOLATOS", "bahan": ["Chocolatos", "Air", "Gelas Cup", "Sedotan", "Plastik Pres", "Kresek", "Es Batu", "Gula", "Listrik, Gas", "Tenaga"]}, {"nama": "HILO", "bahan": ["Hilo", "Air", "Gelas Cup", "Sedotan", "Plastik Pres", "Kresek", "Es Batu", "Gula", "Listrik, Gas", "Tenaga"]}, {"nama": "Good Day Capucino", "bahan": ["Good Day Capucino", "Air", "Gelas Cup", "Sedotan", "Plastik Pres", "Kresek", "Es Batu", "Gula", "Listrik, Gas", "Tenaga"]}, {"nama": "GOOD DAY", "bahan": ["Good Day Moca", "Air", "Gelas Cup", "Sedotan", "Plastik Pres", "Kresek", "Es Batu", "Gula", "Listrik, Gas", "Tenaga"]}, {"nama": "GOOD DAY FREZZ", "bahan": ["Good Day Moca", "Air", "Gelas Cup", "Sedotan", "Plastik Pres", "Kresek", "Es Batu", "Gula", "Listrik, Gas", "Tenaga"]}, {"nama": "BONTEH MACHA", "bahan": ["Bonteh Macha", "Air", "Gelas Cup", "Sedotan", "Plastik Pres", "Kresek", "Es Batu", "Gula", "Listrik, Gas", "Tenaga"]}, {"nama": "BONTEH TEH TARIK", "bahan": ["Bonteh teh tarik", "Air", "Gelas Cup", "Sedotan", "Plastik Pres", "Kresek", "Es Batu", "Gula", "Listrik, Gas", "Tenaga"]}]};
+const REF_OKTOBER_2026 = {"periode": "Oktober 2026", "saldo_awal": 1570500, "total_pengeluaran": 5175000, "total_pemasukan": 5640500, "laba_bersih": 465500, "saldo_akhir": 2036000, "item_pengeluaran": {"MAKANAN": ["beng beng drink", "cha cha", "chocolatos", "goodtime", "jajan", "jajan 1000an", "jajan 2000", "jajan 2000an", "jajan ohayo", "kentang", "mayo", "Mie gelas", "Naget", "Naget 1kg", "nextar", "Oreo", "Pentol", "pocky", "saos", "sarimi", "sosis", "tusuk gigi", "yupi"], "MINUMAN": ["Air", "beng beng", "champion", "chocolatos", "cup 16 oz", "Cup 22 oz", "Es batu", "galon", "Gelas 10 oz", "gelas 16 oz", "gelas 22 oz", "good day freez", "Gooday capucino", "Gula", "kresek", "macha", "marjan", "Milo", "Nutrisari", "oreo", "plastik", "plastik 1 kg", "plastik cetik", "Plastik pres", "sedotan", "Sedotan kecil", "Skm", "SKM Coklat", "skm putih", "Teh", "teh tarik"], "LAIN-LAIN": ["Gaji mbk dinda", "kresek", "LPG", "Pengamen", "termos"], "TITIPAN": []}};
+
 const BAHAN_LABA_KEY = 'kasir_pos_bahan_laba_v1';
 let daftarBahanLaba = [];
 
@@ -311,7 +316,7 @@ function ekstrakInfoHargaStok(logItem) {
 
 // --- NAVIGASI TAB DI MODAL RESTOCK, REKAP STOK & LABA ---
 function pilihTabStokModal(tabName) {
-  const tabs = ['input', 'rekap', 'laba'];
+  const tabs = ['input', 'rekap', 'laba', 'ref-hpp', 'ref-oktober'];
   tabs.forEach(t => {
     const el = $('tab-stok-' + t);
     if (el) el.hidden = t !== tabName;
@@ -322,13 +327,21 @@ function pilihTabStokModal(tabName) {
 
   if (tabName === 'input') $('judul-modal-stok').textContent = 'Restock & Riwayat Stok';
   if (tabName === 'rekap') {
-    $('judul-modal-stok').textContent = 'Hitung Stok Barang Masuk/Keluar & Harga';
+    $('judul-modal-stok').textContent = 'Rekap Stok Masuk/Keluar & Harga';
     renderRekapStokHarga();
   }
   if (tabName === 'laba') {
     $('judul-modal-stok').textContent = 'Hitung Laba Kotor & Laba Bersih';
     sinkronOmzetUntukLaba();
     renderDaftarBahanLaba();
+  }
+  if (tabName === 'ref-hpp') {
+    $('judul-modal-stok').textContent = 'Referensi Menu & HPP (6 Kategori)';
+    renderReferensiHpp();
+  }
+  if (tabName === 'ref-oktober') {
+    $('judul-modal-stok').textContent = 'Referensi Arus Kas & Pengeluaran Oktober 2026';
+    renderReferensiOktober();
   }
 }
 
@@ -344,10 +357,20 @@ async function bukaModalRestock(pilihProdukId = null, tabAwal = 'input') {
 }
 
 function isiHargaDefaultRestock() {
-  const produkId = Number($('rs-produk').value);
-  const p = daftarProduk.find(x => Number(x.id) === produkId);
-  if (p && $('rs-harga')) {
-    $('rs-harga').value = Number(p.harga_modal) || 0;
+  const admin = isAdmin();
+  const inpHarga = $('rs-harga');
+  const wrapModal = $('wrap-rs-update-modal');
+  const infoAdmin = $('info-harga-admin');
+  if (inpHarga) {
+    inpHarga.value = '';
+    inpHarga.disabled = !admin;
+    inpHarga.placeholder = admin ? 'Input harga satuan manual' : 'Khusus Admin';
+  }
+  if (wrapModal) wrapModal.hidden = !admin;
+  if (infoAdmin) {
+    infoAdmin.textContent = admin
+      ? 'Mode Admin aktif: masukkan harga satuan secara manual (tidak diisi otomatis).'
+      : 'Input harga satuan dikunci — hanya Admin yang dapat mengisi harga.';
   }
   hitungTotalHargaInputRestock();
 }
@@ -397,7 +420,7 @@ async function simpanRestock(e) {
   const produkId = Number($('rs-produk').value);
   const jenis = $('rs-jenis').value;
   const qty = Number($('rs-qty').value) || 0;
-  const hargaSatuan = Number($('rs-harga').value) || 0;
+  const hargaSatuan = isAdmin() ? (Number($('rs-harga').value) || 0) : 0;
   const ket = $('rs-ket').value.trim();
   const updateModal = $('rs-update-modal') && $('rs-update-modal').checked;
 
@@ -825,7 +848,6 @@ $('tabel-kelola').addEventListener('click', e => {
 
 // Event Listener Drawer & Modal Restock + Rekap Stok + Laba
 if ($('btn-buka-restock')) $('btn-buka-restock').addEventListener('click', () => bukaModalRestock(null, 'input'));
-if ($('btn-buka-hitung-stok')) $('btn-buka-hitung-stok').addEventListener('click', () => bukaModalRestock(null, 'rekap'));
 if ($('btn-buka-laba')) $('btn-buka-laba').addEventListener('click', () => bukaModalRestock(null, 'laba'));
 if ($('btn-lihat-belanja')) $('btn-lihat-belanja').addEventListener('click', () => bukaModalRestock(null, 'input'));
 if ($('btn-tutup-restock')) $('btn-tutup-restock').addEventListener('click', () => $('modal-restock').close());
@@ -947,5 +969,177 @@ if ($('wadah-kelompok-bahan')) {
       const sub = (Number(target.qty) || 0) * (Number(target.harga) || 0);
       toast(`Menghitung mandiri "${target.nama}": ${target.qty} ${target.satuan} × ${rp(target.harga)} = ${rp(sub)}`);
     }
+  });
+}
+
+
+// --- SUB-MENU 4: REFERENSI MENU & HPP (TANPA HARGA OTOMATIS, OVERWRITE JIKA DUPLIKAT) ---
+function renderReferensiHpp() {
+  const selKat = $('ref-hpp-kategori');
+  const tbody = $('tabel-ref-hpp');
+  if (!tbody) return;
+
+  const admin = isAdmin();
+  if ($('th-aksi-ref-hpp')) $('th-aksi-ref-hpp').hidden = !admin;
+
+  if (selKat && selKat.options.length <= 1) {
+    Object.keys(REF_HPP_MENU).forEach(kat => {
+      const opt = document.createElement('option');
+      opt.value = kat;
+      opt.textContent = `${kat} (${REF_HPP_MENU[kat].length})`;
+      selKat.appendChild(opt);
+    });
+  }
+
+  const filterKat = selKat ? selKat.value : 'SEMUA';
+  const q = ($('ref-hpp-cari')?.value || '').trim().toLowerCase();
+
+  const rows = [];
+  Object.entries(REF_HPP_MENU).forEach(([kat, list]) => {
+    if (filterKat !== 'SEMUA' && kat !== filterKat) return;
+    list.forEach((item, idx) => {
+      const cocok = !q ||
+        item.nama.toLowerCase().includes(q) ||
+        item.bahan.some(b => b.toLowerCase().includes(q));
+      if (!cocok) return;
+
+      const existing = daftarProduk.find(
+        p => String(p.nama_barang || '').trim().toLowerCase() === item.nama.trim().toLowerCase()
+      );
+      const statusHtml = existing
+        ? '<span class="chip low">Ada (akan diganti)</span>'
+        : '<span class="pay-tag">Baru</span>';
+
+      rows.push(`
+        <tr>
+          <td><strong>${esc(kat)}</strong></td>
+          <td><strong>${esc(item.nama)}</strong></td>
+          <td style="font-size:12px;color:var(--muted)">${esc(item.bahan.join(', '))}</td>
+          <td>${statusHtml}</td>
+          ${admin ? `<td><button type="button" class="btn-edit" data-terapkan-hpp="${esc(kat)}||${idx}">${existing ? 'Ganti Menu' : 'Tambah ke Produk'}</button></td>` : ''}
+        </tr>
+      `);
+    });
+  });
+
+  tbody.innerHTML = rows.length
+    ? rows.join('')
+    : `<tr><td colspan="${admin ? 5 : 4}" style="text-align:center;color:var(--muted);padding:14px">Tidak ada menu yang cocok dengan filter.</td></tr>`;
+}
+
+async function terapkanMenuHppKeProduk(kat, idx) {
+  if (!isAdmin()) return toast('Akses ditolak: Khusus Admin');
+  const item = REF_HPP_MENU[kat]?.[idx];
+  if (!item) return;
+
+  const existing = daftarProduk.find(
+    p => String(p.nama_barang || '').trim().toLowerCase() === item.nama.trim().toLowerCase()
+  );
+
+  // Buka dialog konfirmasi harga manual (tidak otomatis)
+  const labelAksi = existing
+    ? `Menu "${item.nama}" sudah ada. Data lama akan diganti.`
+    : `Tambahkan menu baru "${item.nama}" (${kat}).`;
+
+  const inputModal = prompt(`${labelAksi}\nMasukkan Harga Modal (Rp) manual oleh Admin:`, existing ? String(existing.harga_modal || 0) : '');
+  if (inputModal === null) return;
+  const hargaModal = Number(inputModal.replace(/[^0-9]/g, ''));
+  if (isNaN(hargaModal) || hargaModal < 0) return alert('Harga Modal tidak valid');
+
+  const inputJual = prompt(`Masukkan Harga Jual (Rp) untuk "${item.nama}" manual oleh Admin:`, existing ? String(existing.harga_jual || 0) : '');
+  if (inputJual === null) return;
+  const hargaJual = Number(inputJual.replace(/[^0-9]/g, ''));
+  if (isNaN(hargaJual) || hargaJual < 0) return alert('Harga Jual tidak valid');
+
+  const payload = {
+    nama_barang: item.nama,
+    kategori: kat,
+    harga_modal: hargaModal,
+    harga_jual: hargaJual
+  };
+
+  let error;
+  if (existing) {
+    ({ error } = await db.from('produk').update(payload).eq('id', existing.id));
+  } else {
+    payload.kode_barang = 'HPP' + String(Date.now()).slice(-5);
+    payload.stok = 0;
+    payload.stok_min = 5;
+    ({ error } = await db.from('produk').insert([payload]));
+  }
+
+  if (error) return alert('Gagal menyimpan menu: ' + error.message);
+
+  toast(existing ? `Menu "${item.nama}" diperbarui.` : `Menu "${item.nama}" ditambahkan.`);
+  await loadProduk();
+  renderReferensiHpp();
+}
+
+// --- SUB-MENU 5: REFERENSI ARUS KAS & PENGELUARAN OKTOBER 2026 ---
+function renderReferensiOktober() {
+  if ($('okt-saldo-awal')) $('okt-saldo-awal').textContent = rp(REF_OKTOBER_2026.saldo_awal);
+  if ($('okt-pemasukan')) $('okt-pemasukan').textContent = rp(REF_OKTOBER_2026.total_pemasukan);
+  if ($('okt-pengeluaran')) $('okt-pengeluaran').textContent = rp(REF_OKTOBER_2026.total_pengeluaran);
+  if ($('okt-laba')) $('okt-laba').textContent = rp(REF_OKTOBER_2026.laba_bersih);
+  if ($('okt-saldo-akhir')) $('okt-saldo-akhir').textContent = rp(REF_OKTOBER_2026.saldo_akhir);
+
+  const tbody = $('tabel-ref-okt');
+  if (!tbody) return;
+
+  const admin = isAdmin();
+  if ($('th-aksi-ref-okt')) $('th-aksi-ref-okt').hidden = !admin;
+
+  const filterKat = $('ref-okt-kategori')?.value || 'SEMUA';
+  const q = ($('ref-okt-cari')?.value || '').trim().toLowerCase();
+
+  const rows = [];
+  Object.entries(REF_OKTOBER_2026.item_pengeluaran).forEach(([kat, list]) => {
+    if (filterKat !== 'SEMUA' && kat !== filterKat) return;
+    list.forEach(nama => {
+      if (q && !nama.toLowerCase().includes(q)) return;
+      rows.push(`
+        <tr>
+          <td><span class="pay-tag">${esc(kat)}</span></td>
+          <td><strong>${esc(nama)}</strong></td>
+          ${admin ? `<td><button type="button" class="btn-edit" data-kirim-okt-laba="${esc(kat)}||${esc(nama)}">Kirim ke Form Laba</button></td>` : ''}
+        </tr>
+      `);
+    });
+  });
+
+  tbody.innerHTML = rows.length
+    ? rows.join('')
+    : `<tr><td colspan="${admin ? 3 : 2}" style="text-align:center;color:var(--muted);padding:14px">Tidak ada item pengeluaran untuk filter ini.</td></tr>`;
+}
+
+// Event Listener Sub-Menu 4 (Ref HPP)
+if ($('ref-hpp-kategori')) $('ref-hpp-kategori').addEventListener('change', renderReferensiHpp);
+if ($('ref-hpp-cari')) $('ref-hpp-cari').addEventListener('input', renderReferensiHpp);
+if ($('tabel-ref-hpp')) {
+  $('tabel-ref-hpp').addEventListener('click', e => {
+    const b = e.target.closest('button[data-terapkan-hpp]');
+    if (!b) return;
+    const [kat, idxStr] = b.dataset.terapkanHpp.split('||');
+    terapkanMenuHppKeProduk(kat, Number(idxStr));
+  });
+}
+
+// Event Listener Sub-Menu 5 (Ref Oktober 2026)
+if ($('ref-okt-kategori')) $('ref-okt-kategori').addEventListener('change', renderReferensiOktober);
+if ($('ref-okt-cari')) $('ref-okt-cari').addEventListener('input', renderReferensiOktober);
+if ($('tabel-ref-okt')) {
+  $('tabel-ref-okt').addEventListener('click', e => {
+    const b = e.target.closest('button[data-kirim-okt-laba]');
+    if (!b) return;
+    if (!isAdmin()) return toast('Akses ditolak: Khusus Admin');
+    const [kat, nama] = b.dataset.kirimOktLaba.split('||');
+    pilihTabStokModal('laba');
+    if ($('bh-kelompok')) $('bh-kelompok').value = `Oktober 2026 - ${kat}`;
+    if ($('bh-nama')) $('bh-nama').value = nama;
+    if ($('bh-harga')) {
+      $('bh-harga').value = '';
+      $('bh-harga').focus();
+    }
+    toast(`"${nama}" disalin ke Form Laba. Silakan Admin isi harga manual.`);
   });
 }
