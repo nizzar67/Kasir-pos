@@ -78,12 +78,8 @@
         <span class="di-sub">Catat kas awal, hitung uang fisik & selisih</span>
       </button>
       <button class="drawer-item" id="btn-buka-restock" type="button">
-        <span class="di-title">Restock & Log Stok</span>
-        <span class="di-sub">Input barang masuk/keluar, harga & daftar belanja</span>
-      </button>
-      <button class="drawer-item" id="btn-buka-hitung-stok" type="button">
-        <span class="di-title">Hitung Stok Masuk/Keluar & Harga</span>
-        <span class="di-sub">Rekap qty & nilai rupiah stok masuk, keluar & sisa</span>
+        <span class="di-title">Stok & Restock</span>
+        <span class="di-sub">Input barang masuk/keluar, log, daftar belanja & rekap harga</span>
       </button>
       <button class="drawer-item" id="btn-buka-laba" type="button">
         <span class="di-title">Hitung Laba Kotor & Laba Bersih</span>
@@ -295,14 +291,16 @@
     <button class="btn-outline" id="btn-tutup-restock" type="button">Tutup</button>
   </div>
 
-  <!-- TAB NAVIGASI 3 FITUR UTAMA -->
-  <div class="sub-tabs" id="stok-subtabs">
+  <!-- TAB NAVIGASI 5 SUB-MENU TERPISAH DI MENU RESTOCK -->
+  <div class="sub-tabs" id="stok-subtabs" style="flex-wrap:wrap">
     <button type="button" class="sub-tab active" data-stok-tab="input">1. Input Stok & Log</button>
-    <button type="button" class="sub-tab" data-stok-tab="rekap">2. Hitung Stok Masuk/Keluar & Harga</button>
-    <button type="button" class="sub-tab" data-stok-tab="laba">3. Hitung Laba Kotor & Laba Bersih</button>
+    <button type="button" class="sub-tab" data-stok-tab="rekap">2. Rekap Stok & Harga</button>
+    <button type="button" class="sub-tab" data-stok-tab="laba">3. Laba Kotor & Bersih</button>
+    <button type="button" class="sub-tab" data-stok-tab="ref-hpp">4. Referensi Menu & HPP</button>
+    <button type="button" class="sub-tab" data-stok-tab="ref-oktober">5. Referensi Oktober 2026</button>
   </div>
 
-  <!-- TAB 1: INPUT RESTOCK + HARGA & JEJAK PERGERAKAN STOK -->
+  <!-- SUB-MENU 1: INPUT RESTOCK + HARGA (MANUAL KHUSUS ADMIN) & JEJAK PERGERAKAN STOK -->
   <div id="tab-stok-input">
     <!-- Daftar Belanja Stok Menipis -->
     <div class="low-stock-panel" id="panel-daftar-belanja">
@@ -323,9 +321,12 @@
       </div>
     </div>
 
-    <!-- Form Barang Masuk / Keluar beserta Harga -->
+    <!-- Form Barang Masuk / Keluar beserta Harga (Harga Manual Khusus Admin) -->
     <form id="form-restock" class="form-grid" style="margin-top:14px">
-      <div class="form-full"><strong style="font-size:14px">Catat Barang Masuk (Restock) / Barang Keluar & Harga</strong></div>
+      <div class="form-full">
+        <strong style="font-size:14px">Catat Barang Masuk (Restock) / Barang Keluar & Harga</strong>
+        <div id="info-harga-admin" style="font-size:12px;color:var(--muted);margin-top:2px">Harga satuan diisi manual khusus oleh Admin (tidak diisi otomatis).</div>
+      </div>
       <div>
         <label for="rs-produk">Pilih Produk *</label>
         <select class="inp" id="rs-produk" required></select>
@@ -342,20 +343,20 @@
         <input class="inp" id="rs-qty" type="number" min="1" placeholder="Contoh: 20" required>
       </div>
       <div>
-        <label for="rs-harga">Harga Satuan (Rp) *</label>
-        <input class="inp" id="rs-harga" type="number" min="0" placeholder="Contoh: 3500" required>
+        <label for="rs-harga">Harga Satuan (Rp) — Manual Admin</label>
+        <input class="inp" id="rs-harga" type="number" min="0" placeholder="Diisi manual oleh Admin">
       </div>
       <div>
-        <label for="rs-total-harga">Total Harga (Otomatis)</label>
+        <label for="rs-total-harga">Total Harga (Hitung dari Input)</label>
         <input class="inp" id="rs-total-harga" type="text" readonly value="Rp 0" style="background:#efefef;font-weight:800">
       </div>
       <div>
         <label for="rs-ket">Keterangan / Supplier *</label>
         <input class="inp" id="rs-ket" type="text" placeholder="Contoh: Belanja bahan dari agen" required>
       </div>
-      <div class="form-full" style="display:flex;align-items:center;gap:8px">
+      <div class="form-full" id="wrap-rs-update-modal" style="display:flex;align-items:center;gap:8px">
         <input type="checkbox" id="rs-update-modal" style="width:16px;height:16px;accent-color:#111111">
-        <label for="rs-update-modal" style="margin:0;cursor:pointer;color:var(--ink)">Perbarui juga Harga Modal produk ini sesuai Harga Satuan di atas</label>
+        <label for="rs-update-modal" style="margin:0;cursor:pointer;color:var(--ink)">Perbarui juga Harga Modal produk ini sesuai input manual Admin di atas</label>
       </div>
       <div class="form-actions">
         <button class="btn-save" type="submit" id="btn-simpan-restock">Simpan Pergerakan Stok & Harga</button>
@@ -385,7 +386,7 @@
     </div>
   </div>
 
-  <!-- TAB 2: HITUNG STOK BARANG MASUK & KELUAR BESERTA HARGANYA -->
+  <!-- SUB-MENU 2: HITUNG STOK BARANG MASUK & KELUAR BESERTA HARGANYA -->
   <div id="tab-stok-rekap" hidden>
     <div class="filter-bar" style="margin-bottom:10px">
       <select class="inp" id="rekap-stok-filter-produk" style="width:auto;margin-top:0">
@@ -436,9 +437,8 @@
     </div>
   </div>
 
-  <!-- TAB 3: HITUNG LABA KOTOR & LABA BERSIH (INPUT BAHAN PER KELOMPOK & PER ITEM) -->
+  <!-- SUB-MENU 3: HITUNG LABA KOTOR & LABA BERSIH (INPUT BAHAN PER KELOMPOK & PER ITEM) -->
   <div id="tab-stok-laba" hidden>
-    <!-- Sumber Omzet Penjualan -->
     <div class="form-grid" style="margin-top:4px">
       <div class="form-full" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
         <strong style="font-size:14px">Sumber Omzet Penjualan</strong>
@@ -459,7 +459,6 @@
       </div>
     </div>
 
-    <!-- Form Tambah Item Bahan / Biaya dengan Kelompok -->
     <form id="form-bahan-laba" class="form-grid">
       <div class="form-full"><strong style="font-size:14px">Tambah Item Bahan Baku / Biaya (Bisa Dikelompokkan & Dihitung Mandiri)</strong></div>
       <div>
@@ -485,8 +484,8 @@
         <input class="inp" id="bh-satuan" type="text" placeholder="pcs / kg / pack / liter" value="pcs">
       </div>
       <div>
-        <label for="bh-harga">Harga Satuan (Rp) *</label>
-        <input class="inp" id="bh-harga" type="number" min="0" placeholder="Contoh: 25000" required>
+        <label for="bh-harga">Harga Satuan (Rp) — Manual Admin</label>
+        <input class="inp" id="bh-harga" type="number" min="0" placeholder="Diisi manual oleh Admin" required>
       </div>
       <div>
         <label for="bh-jenis-biaya">Kategori Perhitungan Laba *</label>
@@ -501,7 +500,6 @@
       </div>
     </form>
 
-    <!-- Kartu Hasil Perhitungan Laba Kotor & Laba Bersih -->
     <div class="stats-grid">
       <div class="stat-box">
         <div class="lbl">Omzet Penjualan</div>
@@ -523,8 +521,96 @@
       </div>
     </div>
 
-    <!-- Daftar Item Dikelompokkan & Bisa Dihitung Sendiri-Sendiri -->
     <div id="wadah-kelompok-bahan" style="margin-top:14px"></div>
+  </div>
+
+  <!-- SUB-MENU 4: REFERENSI MENU & HPP (6 KATEGORI, TANPA HARGA OTOMATIS) -->
+  <div id="tab-stok-ref-hpp" hidden>
+    <div class="low-stock-panel" style="margin-bottom:12px">
+      <strong style="font-size:14px">Referensi Menu & Daftar Bahan (HPP d'Drinks)</strong>
+      <div style="font-size:12px;color:var(--muted);margin-top:4px">
+        Menampilkan 33 menu dari 6 kategori (TEH, CREAMY, SEGER, MILKY, JELLY, SASHET). Harga <strong>tidak diisi otomatis</strong> — hanya Admin yang dapat mengisi harga saat menerapkan ke Produk. Jika nama menu sudah ada, data lama akan <strong>diganti (overwrite)</strong>.
+      </div>
+    </div>
+
+    <div class="filter-bar" style="margin-bottom:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+      <select class="inp" id="ref-hpp-kategori" style="width:auto;margin-top:0">
+        <option value="SEMUA">Semua Kategori (6)</option>
+      </select>
+      <input class="inp" id="ref-hpp-cari" type="search" placeholder="Cari nama menu atau bahan…" style="flex:1;min-width:180px;margin-top:0">
+    </div>
+
+    <div class="tbl-wrap">
+      <table class="tbl">
+        <thead>
+          <tr>
+            <th>Kategori</th>
+            <th>Nama Menu</th>
+            <th>Komponen Bahan</th>
+            <th>Status di Produk</th>
+            <th id="th-aksi-ref-hpp">Aksi Admin</th>
+          </tr>
+        </thead>
+        <tbody id="tabel-ref-hpp"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- SUB-MENU 5: REFERENSI OKTOBER 2026 (RINGKASAN KAS & DAFTAR ITEM PENGELUARAN) -->
+  <div id="tab-stok-ref-oktober" hidden>
+    <div class="low-stock-panel" style="margin-bottom:12px">
+      <strong style="font-size:14px">Ringkasan Arus Kas & Pengeluaran — Oktober 2026</strong>
+      <div style="font-size:12px;color:var(--muted);margin-top:4px">
+        Data referensi dari file <code>10. OKTOBER_2.xlsx</code>. Harga item tidak diisi otomatis; klik kirim ke form Laba hanya menyalin nama & kelompok item agar harga tetap diinput manual oleh Admin.
+      </div>
+    </div>
+
+    <div class="stats-grid" style="margin-bottom:14px">
+      <div class="stat-box">
+        <div class="lbl">Saldo Awal</div>
+        <div class="val" id="okt-saldo-awal">Rp 0</div>
+      </div>
+      <div class="stat-box">
+        <div class="lbl">Total Pemasukan</div>
+        <div class="val" id="okt-pemasukan" style="color:#137333">Rp 0</div>
+      </div>
+      <div class="stat-box">
+        <div class="lbl">Total Pengeluaran</div>
+        <div class="val" id="okt-pengeluaran" style="color:var(--danger)">Rp 0</div>
+      </div>
+      <div class="stat-box">
+        <div class="lbl">Laba Bersih</div>
+        <div class="val" id="okt-laba">Rp 0</div>
+      </div>
+      <div class="stat-box top-item">
+        <div class="lbl">Saldo Akhir</div>
+        <div class="val" id="okt-saldo-akhir">Rp 0</div>
+      </div>
+    </div>
+
+    <div class="filter-bar" style="margin-bottom:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+      <select class="inp" id="ref-okt-kategori" style="width:auto;margin-top:0">
+        <option value="SEMUA">Semua Kategori</option>
+        <option value="MAKANAN">MAKANAN</option>
+        <option value="MINUMAN">MINUMAN</option>
+        <option value="LAIN-LAIN">LAIN-LAIN</option>
+        <option value="TITIPAN">TITIPAN</option>
+      </select>
+      <input class="inp" id="ref-okt-cari" type="search" placeholder="Cari item pengeluaran Oktober…" style="flex:1;min-width:180px;margin-top:0">
+    </div>
+
+    <div class="tbl-wrap">
+      <table class="tbl">
+        <thead>
+          <tr>
+            <th>Kategori</th>
+            <th>Nama Item Pengeluaran</th>
+            <th id="th-aksi-ref-okt">Aksi Admin</th>
+          </tr>
+        </thead>
+        <tbody id="tabel-ref-okt"></tbody>
+      </table>
+    </div>
   </div>
 </dialog>
 
