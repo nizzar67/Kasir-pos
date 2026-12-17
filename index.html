@@ -77,14 +77,30 @@
         <span class="di-title">Buka / Tutup Shift</span>
         <span class="di-sub">Catat kas awal, hitung uang fisik & selisih</span>
       </button>
-      <button class="drawer-item" id="btn-buka-restock" type="button">
-        <span class="di-title">Stok & Restock</span>
-        <span class="di-sub">Input barang masuk/keluar, log, daftar belanja & rekap harga</span>
-      </button>
+
+      <!-- ACCORDION STOK & RESTOCK -->
+      <div class="drawer-accordion">
+        <button class="drawer-item drawer-accordion-toggle" id="btn-toggle-restock-menu" type="button" aria-expanded="false" aria-controls="submenu-restock">
+          <div>
+            <span class="di-title">Stok & Restock</span>
+            <span class="di-sub">Input barang masuk/keluar, rekap & referensi</span>
+          </div>
+          <span class="drawer-arrow" aria-hidden="true">&#9662;</span>
+        </button>
+        <div class="drawer-submenu" id="submenu-restock" hidden>
+          <button type="button" class="drawer-subitem" data-open-stok-tab="input">Input Stok & Log</button>
+          <button type="button" class="drawer-subitem" data-open-stok-tab="rekap">Rekap Stok & Harga</button>
+          <button type="button" class="drawer-subitem" data-open-stok-tab="ref-hpp">Referensi Menu & HPP</button>
+          <button type="button" class="drawer-subitem" data-open-stok-tab="ref-oktober">Referensi Oktober 2026</button>
+        </div>
+      </div>
+
+      <!-- TOMBOL TERPISAH DI BAWAH STOK & RESTOCK -->
       <button class="drawer-item" id="btn-buka-laba" type="button">
         <span class="di-title">Hitung Laba Kotor & Laba Bersih</span>
         <span class="di-sub">Input bahan per kelompok & hitung mandiri per item</span>
       </button>
+
       <button class="drawer-item" id="btn-buka-riwayat" type="button">
         <span class="di-title">Riwayat & Laporan</span>
         <span class="di-sub">Omzet, grafik, void, export Excel & PDF</span>
@@ -284,23 +300,14 @@
   </div>
 </dialog>
 
-<!-- DIALOG RESTOCK, HITUNG STOK MASUK/KELUAR & HITUNG LABA KOTOR/BERSIH -->
+<!-- DIALOG RESTOCK, REKAP, LABA & REFERENSI (NAVIGASI DARI DRAWER) -->
 <dialog id="modal-restock">
-  <div class="head" style="margin-bottom:10px">
+  <div class="head" style="margin-bottom:12px">
     <h2 id="judul-modal-stok">Restock & Riwayat Stok</h2>
     <button class="btn-outline" id="btn-tutup-restock" type="button">Tutup</button>
   </div>
 
-  <!-- TAB NAVIGASI 5 SUB-MENU TERPISAH DI MENU RESTOCK -->
-  <div class="sub-tabs" id="stok-subtabs" style="flex-wrap:wrap">
-    <button type="button" class="sub-tab active" data-stok-tab="input">1. Input Stok & Log</button>
-    <button type="button" class="sub-tab" data-stok-tab="rekap">2. Rekap Stok & Harga</button>
-    <button type="button" class="sub-tab" data-stok-tab="laba">3. Laba Kotor & Bersih</button>
-    <button type="button" class="sub-tab" data-stok-tab="ref-hpp">4. Referensi Menu & HPP</button>
-    <button type="button" class="sub-tab" data-stok-tab="ref-oktober">5. Referensi Oktober 2026</button>
-  </div>
-
-  <!-- SUB-MENU 1: INPUT RESTOCK + HARGA (MANUAL KHUSUS ADMIN) & JEJAK PERGERAKAN STOK -->
+  <!-- BAGIAN 1: INPUT RESTOCK + HARGA (MANUAL KHUSUS ADMIN) & JEJAK PERGERAKAN STOK -->
   <div id="tab-stok-input">
     <!-- Daftar Belanja Stok Menipis -->
     <div class="low-stock-panel" id="panel-daftar-belanja">
@@ -386,7 +393,7 @@
     </div>
   </div>
 
-  <!-- SUB-MENU 2: HITUNG STOK BARANG MASUK & KELUAR BESERTA HARGANYA -->
+  <!-- BAGIAN 2: HITUNG STOK BARANG MASUK & KELUAR BESERTA HARGANYA -->
   <div id="tab-stok-rekap" hidden>
     <div class="filter-bar" style="margin-bottom:10px">
       <select class="inp" id="rekap-stok-filter-produk" style="width:auto;margin-top:0">
@@ -437,7 +444,7 @@
     </div>
   </div>
 
-  <!-- SUB-MENU 3: HITUNG LABA KOTOR & LABA BERSIH (INPUT BAHAN PER KELOMPOK & PER ITEM) -->
+  <!-- BAGIAN 3: HITUNG LABA KOTOR & LABA BERSIH (INPUT BAHAN PER KELOMPOK & PER ITEM) -->
   <div id="tab-stok-laba" hidden>
     <div class="form-grid" style="margin-top:4px">
       <div class="form-full" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
@@ -524,7 +531,7 @@
     <div id="wadah-kelompok-bahan" style="margin-top:14px"></div>
   </div>
 
-  <!-- SUB-MENU 4: REFERENSI MENU & HPP (6 KATEGORI, TANPA HARGA OTOMATIS) -->
+  <!-- BAGIAN 4: REFERENSI MENU & HPP (6 KATEGORI, TANPA HARGA OTOMATIS) -->
   <div id="tab-stok-ref-hpp" hidden>
     <div class="low-stock-panel" style="margin-bottom:12px">
       <strong style="font-size:14px">Referensi Menu & Daftar Bahan (HPP d'Drinks)</strong>
@@ -556,7 +563,7 @@
     </div>
   </div>
 
-  <!-- SUB-MENU 5: REFERENSI OKTOBER 2026 (RINGKASAN KAS & DAFTAR ITEM PENGELUARAN) -->
+  <!-- BAGIAN 5: REFERENSI OKTOBER 2026 (RINGKASAN KAS & DAFTAR ITEM PENGELUARAN) -->
   <div id="tab-stok-ref-oktober" hidden>
     <div class="low-stock-panel" style="margin-bottom:12px">
       <strong style="font-size:14px">Ringkasan Arus Kas & Pengeluaran — Oktober 2026</strong>
