@@ -851,10 +851,11 @@ $('tabel-kelola').addEventListener('click', e => {
 
 // Event Listener Accordion Stok & Restock di Drawer
 if ($('btn-toggle-restock-menu') && $('submenu-restock')) {
-  $('btn-toggle-restock-menu').addEventListener('click', () => {
+  $('btn-toggle-restock-menu').addEventListener('click', e => {
+    e.stopPropagation();
     const submenu = $('submenu-restock');
-    const willOpen = submenu.hidden;
-    submenu.hidden = !willOpen;
+    const willOpen = !submenu.classList.contains('open');
+    submenu.classList.toggle('open', willOpen);
     $('btn-toggle-restock-menu').setAttribute('aria-expanded', willOpen ? 'true' : 'false');
   });
 
