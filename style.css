@@ -320,3 +320,51 @@ table.tbl tr:last-child td{border-bottom:0}
 }
 
 @media (prefers-reduced-motion:reduce){.skeleton{animation:none}}
+/* Accordion Sub-Menu Stok & Restock (Hitam Putih Minimalis) */
+.drawer-accordion-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.drawer-accordion-toggle .drawer-arrow {
+  font-size: 12px;
+  font-weight: 800;
+  color: #111111;
+  transition: transform 0.2s ease;
+  flex-shrink: 0;
+}
+.drawer-accordion-toggle[aria-expanded="true"] .drawer-arrow {
+  transform: rotate(180deg);
+}
+.drawer-submenu {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 6px;
+  padding-left: 12px;
+  border-left: 2px solid #111111;
+}
+.drawer-submenu[hidden] {
+  display: none !important;
+}
+.drawer-subitem {
+  width: 100%;
+  text-align: left;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid #d4d4d4;
+  background: #ffffff;
+  color: #111111;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+.drawer-subitem:hover,
+.drawer-subitem:focus-visible {
+  background: #111111;
+  color: #ffffff;
+  border-color: #111111;
+  outline: none;
+}
