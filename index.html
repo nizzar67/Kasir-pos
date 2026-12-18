@@ -137,6 +137,14 @@
           <button class="btn-outline" id="btn-buka-kelola" type="button" hidden>+ Kelola Produk</button>
         </div>
       </div>
+
+      <!-- FILTER KATEGORI PRODUK (MINUMAN / MAKANAN) -->
+      <div class="kat-filter-bar" id="filter-kat-produk">
+        <button type="button" class="kat-pill active" data-kat="semua">Semua</button>
+        <button type="button" class="kat-pill" data-kat="minuman">Minuman</button>
+        <button type="button" class="kat-pill" data-kat="makanan">Makanan</button>
+      </div>
+
       <div id="list-produk" class="grid"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>
     </section>
 
@@ -578,7 +586,7 @@
     </div>
   </div>
 
-  <!-- Filter Harian & Bulanan -->
+  <!-- Filter Harian, Bulanan & Kategori -->
   <div class="filter-bar">
     <select class="inp" id="filter-periode" style="width:auto;margin-top:0">
       <option value="harian">Laporan Harian</option>
@@ -587,6 +595,11 @@
     </select>
     <input class="inp" id="filter-tgl" type="date" style="width:auto;margin-top:0">
     <input class="inp" id="filter-bulan" type="month" style="width:auto;margin-top:0" hidden>
+    <select class="inp" id="filter-kat-laporan" style="width:auto;margin-top:0">
+      <option value="semua">Semua Kategori</option>
+      <option value="minuman">Khusus Minuman</option>
+      <option value="makanan">Khusus Makanan</option>
+    </select>
   </div>
 
   <!-- Kartu Ringkasan -->
@@ -600,6 +613,16 @@
       <div class="lbl">Total Omzet Bersih</div>
       <div class="val" id="stat-omzet">Rp 0</div>
       <div class="sub-lbl" id="stat-rincian-bayar" style="color:var(--muted);font-weight:600">Tunai Rp 0 • QRIS Rp 0</div>
+    </div>
+    <div class="stat-box">
+      <div class="lbl">Omzet Minuman</div>
+      <div class="val" id="stat-omzet-minuman" style="font-size:18px">Rp 0</div>
+      <div class="sub-lbl" id="stat-qty-minuman">0 item terjual</div>
+    </div>
+    <div class="stat-box">
+      <div class="lbl">Omzet Makanan</div>
+      <div class="val" id="stat-omzet-makanan" style="font-size:18px">Rp 0</div>
+      <div class="sub-lbl" id="stat-qty-makanan">0 item terjual</div>
     </div>
     <div class="stat-box profit" id="box-stat-profit" hidden>
       <div class="lbl">Estimasi Profit Bersih</div>
@@ -701,6 +724,19 @@
     <div>
       <label for="f-nama">Nama Barang *</label>
       <input class="inp" id="f-nama" type="text" placeholder="Contoh: Lemon Tea" required autocomplete="off">
+    </div>
+    <div class="form-full">
+      <label>Kategori Produk *</label>
+      <div class="kat-check-group">
+        <label class="kat-check-item">
+          <input type="checkbox" id="f-kat-minuman" value="minuman" checked>
+          <span>Minuman</span>
+        </label>
+        <label class="kat-check-item">
+          <input type="checkbox" id="f-kat-makanan" value="makanan">
+          <span>Makanan</span>
+        </label>
+      </div>
     </div>
     <div>
       <label for="f-modal">Harga Modal (Rp)</label>
