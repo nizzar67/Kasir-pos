@@ -63,11 +63,45 @@
     if ($('drawer-backdrop')) $('drawer-backdrop').hidden = true;
   }
 
+  // Otomatis pasang tombol tab navigasi di atas modal-restock
+  function pastikanTabNavigasiModal() {
+    const modal = $('modal-restock');
+    if (!modal || $('rh-main-tabs')) return;
+    const head = modal.querySelector('.head');
+    if (!head) return;
+
+    const bar = document.createElement('div');
+    bar.id = 'rh-main-tabs';
+    bar.className = 'rh-kat-tabs';
+    bar.style.marginBottom = '12px';
+    bar.innerHTML = `
+      <button type="button" class="rh-kat-btn" data-rh-tab="pengeluaran">Pengeluaran Harian</button>
+      <button type="button" class="rh-kat-btn" data-rh-tab="pemasukan">Pemasukan Harian</button>
+      <button type="button" class="rh-kat-btn" data-rh-tab="bulanan">Rekap Bulanan</button>
+    `;
+    bar.addEventListener('click', e => {
+      const btn = e.target.closest('button[data-rh-tab]');
+      if (!btn) return;
+      showRhTab(btn.dataset.rhTab);
+    });
+    head.insertAdjacentElement('afterend', bar);
+  }
+
   function showRhTab(tab) {
+    pastikanTabNavigasiModal();
     ['pengeluaran', 'pemasukan', 'bulanan', 'laba'].forEach(t => {
       const el = $('tab-stok-' + t);
       if (el) el.hidden = t !== tab;
     });
+
+    const bar = $('rh-main-tabs');
+    if (bar) {
+      bar.hidden = tab === 'laba';
+      bar.querySelectorAll('button[data-rh-tab]').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.rhTab === tab);
+      });
+    }
+
     const titles = {
       pengeluaran: 'Pengeluaran Harian',
       pemasukan: 'Pemasukan Harian',
@@ -83,6 +117,7 @@
   }
 
   window.bukaModalRestockBaru = function (tab = 'pengeluaran') {
+    pastikanTabNavigasiModal();
     if (!$('modal-restock').open) $('modal-restock').showModal();
     showRhTab(tab);
   };
@@ -555,6 +590,8 @@
 
   // --- BIND EVENT LISTENERS ---
   document.addEventListener('DOMContentLoaded', () => {
+    pastikanTabNavigasiModal();
+
     // Tombol utama Stok & Restock (langsung buka tab Pengeluaran Harian)
     if ($('btn-buka-restock')) {
       $('btn-buka-restock').addEventListener('click', e => {
