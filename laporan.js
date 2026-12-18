@@ -3,6 +3,27 @@ let rekapProdukTerakhir = [];
 let chartPenjualan = null;
 let chartProduk = null;
 
+function normalisasiKategoriLaporan(val) {
+  const k = String(val || 'minuman').trim().toLowerCase();
+  return k === 'makanan' ? 'makanan' : 'minuman';
+}
+
+function getKategoriDetailItem(d) {
+  if (d && d.produk && d.produk.kategori) {
+    return normalisasiKategoriLaporan(d.produk.kategori);
+  }
+  if (typeof daftarProduk !== 'undefined' && Array.isArray(daftarProduk)) {
+    const prodId = d?.produk_id || d?.produk?.id;
+    const nama = String(d?.produk?.nama_barang || '').trim().toLowerCase();
+    const p = daftarProduk.find(x =>
+      (prodId && Number(x.id) === Number(prodId)) ||
+      (nama && String(x.nama_barang || '').trim().toLowerCase() === nama)
+    );
+    if (p && p.kategori) return normalisasiKategoriLaporan(p.kategori);
+  }
+  return 'minuman';
+}
+
 function tampilkanDialogStruk(data) {
   dataStrukAktif = data;
   $('s-judul').textContent = data.judul;
@@ -106,6 +127,7 @@ async function bukaModalRiwayat() {
   $('filter-periode').value = 'harian';
   $('filter-tgl').value = getTanggalWIB();
   $('filter-bulan').value = getBulanWIB();
+  if ($('filter-kat-laporan')) $('filter-kat-laporan').value = 'semua';
   $('filter-tgl').hidden = false;
   $('filter-bulan').hidden = true;
 
@@ -118,7 +140,7 @@ async function bukaModalRiwayat() {
       id, no_invoice, total_harga, bayar, kembalian, kasir_nama, metode_bayar, kode_promo, diskon_total, status, void_alasan, void_oleh, created_at,
       transaksi_detail (
         produk_id, qty, harga_satuan, subtotal,
-        produk ( id, nama_barang, harga_modal )
+        produk ( id, nama_barang, kategori, harga_modal )
       )
     `)
     .order('created_at', { ascending: false })
@@ -137,10 +159,15 @@ function getTransaksiTerfilter() {
   const mode = $('filter-periode').value;
   const tglWIB = $('filter-tgl').value;
   const blnWIB = $('filter-bulan').value;
+  const katFilter = $('filter-kat-laporan') ? $('filter-kat-laporan').value : 'semua';
 
   return semuaTransaksi.filter(t => {
-    if (mode === 'harian' && tglWIB) return getTanggalWIB(t.created_at) === tglWIB;
-    if (mode === 'bulanan' && blnWIB) return getBulanWIB(t.created_at) === blnWIB;
+    if (mode === 'harian' && tglWIB && getTanggalWIB(t.created_at) !== tglWIB) return false;
+    if (mode === 'bulanan' && blnWIB && getBulanWIB(t.created_at) !== blnWIB) return false;
+    if (katFilter !== 'semua') {
+      const hasKat = (t.transaksi_detail || []).some(d => getKategoriDetailItem(d) === katFilter);
+      if (!hasKat) return false;
+    }
     return true;
   });
 }
@@ -150,14 +177,21 @@ function renderLaporan() {
   const mode = $('filter-periode').value;
   const tglWIB = $('filter-tgl').value;
   const blnWIB = $('filter-bulan').value;
+  const katFilter = $('filter-kat-laporan') ? $('filter-kat-laporan').value : 'semua';
   const list = getTransaksiTerfilter();
 
+  const labelKat = katFilter === 'minuman'
+    ? ' • Khusus Minuman'
+    : katFilter === 'makanan'
+      ? ' • Khusus Makanan'
+      : '';
+
   if (mode === 'harian') {
-    $('lap-subjudul').textContent = `Laporan Harian WIB (${tglWIB || 'Hari ini'})`;
+    $('lap-subjudul').textContent = `Laporan Harian WIB (${tglWIB || 'Hari ini'})${labelKat}`;
   } else if (mode === 'bulanan') {
-    $('lap-subjudul').textContent = `Laporan Bulanan WIB (${blnWIB || 'Bulan ini'})`;
+    $('lap-subjudul').textContent = `Laporan Bulanan WIB (${blnWIB || 'Bulan ini'})${labelKat}`;
   } else {
-    $('lap-subjudul').textContent = 'Semua Riwayat Transaksi (Zona Waktu WIB)';
+    $('lap-subjudul').textContent = `Semua Riwayat Transaksi (Zona Waktu WIB)${labelKat}`;
   }
 
   let jumlahSah = 0;
@@ -166,6 +200,10 @@ function renderLaporan() {
   let totalTunai = 0;
   let totalQris = 0;
   let totalProfit = 0;
+  let omzetMinuman = 0;
+  let qtyMinuman = 0;
+  let omzetMakanan = 0;
+  let qtyMakanan = 0;
   const rekapProduk = {};
 
   list.forEach(t => {
@@ -174,36 +212,59 @@ function renderLaporan() {
       return;
     }
     jumlahSah++;
-    const omzetTrx = Number(t.total_harga) || 0;
-    totalOmzet += omzetTrx;
-    if ((t.metode_bayar || 'Tunai') === 'QRIS') totalQris += omzetTrx;
-    else totalTunai += omzetTrx;
+    const metode = t.metode_bayar || 'Tunai';
 
-    let modalTrx = 0;
+    let omzetTrxUntukFilter = 0;
+    let modalTrxUntukFilter = 0;
+
     (t.transaksi_detail || []).forEach(d => {
-      const nama = d.produk ? d.produk.nama_barang : 'Produk Terhapus';
-      const modalSatuan = d.produk ? Number(d.produk.harga_modal) || 0 : 0;
+      const katItem = getKategoriDetailItem(d);
       const qty = Number(d.qty) || 0;
       const sub = Number(d.subtotal) || 0;
+      const modalSatuan = d.produk ? Number(d.produk.harga_modal) || 0 : 0;
+
+      // Akumulasi kartu Minuman & Makanan selalu dihitung terpisah
+      if (katItem === 'makanan') {
+        omzetMakanan += sub;
+        qtyMakanan += qty;
+      } else {
+        omzetMinuman += sub;
+        qtyMinuman += qty;
+      }
+
+      if (katFilter !== 'semua' && katItem !== katFilter) return;
+
+      const nama = d.produk ? d.produk.nama_barang : 'Produk Terhapus';
       const profitItem = sub - (modalSatuan * qty);
 
-      modalTrx += modalSatuan * qty;
+      omzetTrxUntukFilter += sub;
+      modalTrxUntukFilter += modalSatuan * qty;
 
       if (!rekapProduk[nama]) {
-        rekapProduk[nama] = { nama, qty: 0, omzet: 0, profit: 0 };
+        rekapProduk[nama] = { nama, kategori: katItem, qty: 0, omzet: 0, profit: 0 };
       }
       rekapProduk[nama].qty += qty;
       rekapProduk[nama].omzet += sub;
       rekapProduk[nama].profit += profitItem;
     });
 
-    totalProfit += (omzetTrx - modalTrx);
+    const omzetTrx = katFilter === 'semua' ? (Number(t.total_harga) || 0) : omzetTrxUntukFilter;
+    totalOmzet += omzetTrx;
+    if (metode === 'QRIS') totalQris += omzetTrx;
+    else totalTunai += omzetTrx;
+
+    totalProfit += (omzetTrx - modalTrxUntukFilter);
   });
 
   $('stat-trx').textContent = jumlahSah;
   $('stat-void-count').textContent = `${jumlahVoid} dibatalkan (void)`;
   $('stat-omzet').textContent = rp(totalOmzet);
   $('stat-rincian-bayar').textContent = `Tunai ${rp(totalTunai)} • QRIS ${rp(totalQris)}`;
+
+  if ($('stat-omzet-minuman')) $('stat-omzet-minuman').textContent = rp(omzetMinuman);
+  if ($('stat-qty-minuman')) $('stat-qty-minuman').textContent = `${qtyMinuman} item terjual`;
+  if ($('stat-omzet-makanan')) $('stat-omzet-makanan').textContent = rp(omzetMakanan);
+  if ($('stat-qty-makanan')) $('stat-qty-makanan').textContent = `${qtyMakanan} item terjual`;
 
   const produkUrut = Object.values(rekapProduk).sort((a, b) => b.qty - a.qty);
   rekapProdukTerakhir = produkUrut;
@@ -218,7 +279,7 @@ function renderLaporan() {
       $('stat-terlaris-qty').textContent = '0 terjual';
     }
 
-    renderGrafikPenjualan(list.filter(t => t.status !== 'void'), mode);
+    renderGrafikPenjualan(list.filter(t => t.status !== 'void'), mode, katFilter);
     renderGrafikProduk(produkUrut);
     renderTabelProdukTerjual(produkUrut);
   }
@@ -234,10 +295,14 @@ function renderLaporan() {
     const metode = t.metode_bayar || 'Tunai';
     const isVoid = t.status === 'void';
     let modalTrx = 0;
+    let omzetItemFilter = 0;
     (t.transaksi_detail || []).forEach(d => {
+      if (katFilter !== 'semua' && getKategoriDetailItem(d) !== katFilter) return;
       modalTrx += (d.produk ? Number(d.produk.harga_modal) || 0 : 0) * (Number(d.qty) || 0);
+      omzetItemFilter += Number(d.subtotal) || 0;
     });
-    const profitTrx = isVoid ? 0 : (Number(t.total_harga) - modalTrx);
+    const tampilTotal = katFilter === 'semua' ? Number(t.total_harga) : omzetItemFilter;
+    const profitTrx = isVoid ? 0 : (tampilTotal - modalTrx);
     const tagPromo = t.kode_promo ? ` <span class="pay-tag">${esc(t.kode_promo)}</span>` : '';
     const tagVoid = isVoid ? ` <span class="void-tag">VOID</span>` : '';
     const infoVoid = isVoid && t.void_alasan ? `<br><small style="color:var(--danger)">Alasan: ${esc(t.void_alasan)} (${esc(t.void_oleh || '')})</small>` : '';
@@ -250,7 +315,7 @@ function renderLaporan() {
           ${infoVoid}
         </td>
         <td><span class="pay-tag">${esc(metode)}</span>${tagPromo}${tagVoid}</td>
-        <td><strong>${isVoid ? `<s>${rp(t.total_harga)}</s>` : rp(t.total_harga)}</strong></td>
+        <td><strong>${isVoid ? `<s>${rp(tampilTotal)}</s>` : rp(tampilTotal)}</strong></td>
         ${admin ? `<td style="font-weight:700">${rp(profitTrx)}</td>` : ''}
         <td>
           <div class="act-btns">
@@ -273,7 +338,7 @@ function renderTabelProdukTerjual(produkUrut) {
   tbody.innerHTML = produkUrut.map((p, idx) => `
     <tr>
       <td><span class="rank-badge ${idx === 0 ? 'top1' : ''}">#${idx + 1}</span></td>
-      <td><strong>${esc(p.nama)}</strong></td>
+      <td><strong>${esc(p.nama)}</strong> <span class="kat-badge">${esc(p.kategori || 'minuman')}</span></td>
       <td><strong>${p.qty}</strong> item</td>
       <td>${rp(p.omzet)}</td>
       <td style="font-weight:700">${rp(p.profit)}</td>
@@ -281,12 +346,20 @@ function renderTabelProdukTerjual(produkUrut) {
   `).join('');
 }
 
-function renderGrafikPenjualan(list, mode) {
+function renderGrafikPenjualan(list, mode, katFilter = 'semua') {
   if (typeof Chart === 'undefined') return;
   const ctx = $('grafik-penjualan');
   if (!ctx) return;
 
   if (chartPenjualan) chartPenjualan.destroy();
+
+  const hitungNilaiTrx = t => {
+    if (katFilter === 'semua') return Number(t.total_harga) || 0;
+    return (t.transaksi_detail || []).reduce((acc, d) => {
+      if (getKategoriDetailItem(d) !== katFilter) return acc;
+      return acc + (Number(d.subtotal) || 0);
+    }, 0);
+  };
 
   const mapData = {};
   if (mode === 'harian') {
@@ -298,7 +371,7 @@ function renderGrafikPenjualan(list, mode) {
     list.forEach(t => {
       const p = getBagianWIB(t.created_at);
       const jam = `${p.hour}:00`;
-      mapData[jam] = (mapData[jam] || 0) + Number(t.total_harga);
+      mapData[jam] = (mapData[jam] || 0) + hitungNilaiTrx(t);
     });
     const sortedKeys = Object.keys(mapData).sort();
     const sortedMap = {};
@@ -310,7 +383,7 @@ function renderGrafikPenjualan(list, mode) {
     list.slice().reverse().forEach(t => {
       const p = getBagianWIB(t.created_at);
       const tglLabel = `${p.day}/${p.month}`;
-      mapData[tglLabel] = (mapData[tglLabel] || 0) + Number(t.total_harga);
+      mapData[tglLabel] = (mapData[tglLabel] || 0) + hitungNilaiTrx(t);
     });
   }
 
@@ -540,18 +613,22 @@ function exportLaporanExcel() {
   const list = getTransaksiTerfilter();
   if (!list.length) return alert('Tidak ada data transaksi untuk diekspor.');
 
-  const header = ['No Invoice', 'Waktu (WIB)', 'Kasir', 'Metode', 'Kode Promo', 'Diskon', 'Total', 'Status', 'Alasan Void'];
-  const rows = list.map(t => [
-    t.no_invoice,
-    formatWaktuWIB(t.created_at),
-    t.kasir_nama || 'Kasir',
-    t.metode_bayar || 'Tunai',
-    t.kode_promo || '-',
-    Number(t.diskon_total) || 0,
-    Number(t.total_harga) || 0,
-    (t.status || 'selesai').toUpperCase(),
-    t.void_alasan || '-'
-  ]);
+  const header = ['No Invoice', 'Waktu (WIB)', 'Kasir', 'Metode', 'Kategori Item', 'Kode Promo', 'Diskon', 'Total', 'Status', 'Alasan Void'];
+  const rows = list.map(t => {
+    const kats = [...new Set((t.transaksi_detail || []).map(d => getKategoriDetailItem(d).toUpperCase()))].join(' / ') || '-';
+    return [
+      t.no_invoice,
+      formatWaktuWIB(t.created_at),
+      t.kasir_nama || 'Kasir',
+      t.metode_bayar || 'Tunai',
+      kats,
+      t.kode_promo || '-',
+      Number(t.diskon_total) || 0,
+      Number(t.total_harga) || 0,
+      (t.status || 'selesai').toUpperCase(),
+      t.void_alasan || '-'
+    ];
+  });
 
   const csvContent = '\uFEFF' + [header, ...rows]
     .map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(','))
@@ -572,6 +649,8 @@ function cetakLaporanPDF() {
   const judulPeriode = $('lap-subjudul').textContent;
   const omzetTxt = $('stat-omzet').textContent;
   const rincianTxt = $('stat-rincian-bayar').textContent;
+  const minTxt = $('stat-omzet-minuman') ? ` | Minuman: ${$('stat-omzet-minuman').textContent}` : '';
+  const makTxt = $('stat-omzet-makanan') ? ` | Makanan: ${$('stat-omzet-makanan').textContent}` : '';
   const profitTxt = isAdmin() ? ` | Profit: ${$('stat-profit').textContent}` : '';
 
   $('print-report-area').innerHTML = `
@@ -582,7 +661,7 @@ function cetakLaporanPDF() {
       <div style="font-size:11px;color:#666">Dicetak pada: ${formatWaktuWIB(new Date())}</div>
     </div>
     <div style="border:1px solid #333;padding:8px 12px;margin-bottom:10px;font-weight:700">
-      Total Omzet: ${esc(omzetTxt)} (${esc(rincianTxt)})${esc(profitTxt)}
+      Total Omzet: ${esc(omzetTxt)} (${esc(rincianTxt)})${esc(minTxt)}${esc(makTxt)}${esc(profitTxt)}
     </div>
     <table class="rep-tbl">
       <thead>
@@ -636,6 +715,9 @@ $('filter-periode').addEventListener('change', () => {
 });
 $('filter-tgl').addEventListener('change', renderLaporan);
 $('filter-bulan').addEventListener('change', renderLaporan);
+if ($('filter-kat-laporan')) {
+  $('filter-kat-laporan').addEventListener('change', renderLaporan);
+}
 $('tabel-riwayat').addEventListener('click', e => {
   const btnCetak = e.target.closest('button[data-cetak-id]');
   if (btnCetak) {
