@@ -1,4 +1,10 @@
 let daftarStokLog = [];
+let filterKategoriProduk = 'semua';
+
+function normalisasiKategori(val) {
+  const k = String(val || 'minuman').trim().toLowerCase();
+  return k === 'makanan' ? 'makanan' : 'minuman';
+}
 
 // --- DATA REFERENSI RESTOCK (HPP d'Drinks & OKTOBER 2026 — TANPA HARGA OTOMATIS) ---
 const REF_HPP_MENU = {"TEH": [{"nama": "ORIGINAL TEH", "bahan": ["Teh", "Gula", "Air", "Gelas Cup", "Sedotan", "Plastik Pres", "Kresek", "Es Batu", "Listrik, Gas", "Tenaga"]}, {"nama": "TEH RASA", "bahan": ["Teh", "Gula", "Air", "Gelas Cup", "Sedotan", "Plastik Pres", "Kresek", "Es Batu", "Serbuk Rasa", "Listrik, gas", "Tenaga"]}, {"nama": "MILK TEH", "bahan": ["Teh", "Gula", "Air", "Gelas Cup", "Sedotan", "Plastik Pres", "Kresek", "Es Batu", "SKM", "Listrik, gas", "Tenaga"]}, {"nama": "BENG BENG TEA", "bahan": ["Teh", "Gula", "Air", "Gelas Cup", "Sedotan", "Plastik Pres", "Kresek", "Es Batu", "Beng-beng", "Listrik, gas", "Tenaga"]}, {"nama": "CAPPUCINO TEA", "bahan": ["Teh", "Gula", "Air", "Gelas Cup", "Sedotan", "Plastik Pres", "Kresek", "Es Batu", "Caphucino", "Listrik, gas", "Tenaga"]}, {"nama": "YAKULT TEA", "bahan": ["Teh", "Gula", "Air", "Gelas Cup", "Sedotan", "Plastik Pres", "Kresek", "Es Batu", "Yakult", "Listrik, gas", "Tenaga"]}, {"nama": "MILO TEA", "bahan": ["Teh", "Gula", "Air", "Gelas Cup", "Sedotan", "Plastik Pres", "Kresek", "Es Batu", "Milo", "Listrik, gas", "Tenaga"]}, {"nama": "JELLY TEA", "bahan": ["Teh", "Gula", "Air", "Gelas Cup", "Sedotan", "Plastik Pres", "Kresek", "Es Batu", "Jelly", "Listrik, gas", "Tenaga"]}], "CREAMY": [{"nama": "GREENTEA LATTE", "bahan": ["Serbuk Greentea", "Krimer", "Air", "Gelas Cup", "Sedotan", "Plastik Pres", "Kresek", "Es Batu", "SKM", "Listrik, Gas", "Tenaga"]}, {"nama": "RED VELVET", "bahan": ["Serbuk Red Velvet", "Krimer", "Air", "Gelas Cup", "Sedotan", "Plastik Pres", "Kresek", "Es Batu", "SKM", "Listrik, Gas", "Tenaga"]}, {"nama": "TARO CREAMY LATTE", "bahan": ["Serbuk Taro", "Krimer", "Air", "Gelas Cup", "Sedotan", "Plastik Pres", "Kresek", "Es Batu", "SKM", "Listrik, Gas", "Tenaga"]}], "SEGER": [{"nama": "MELON SELASIH", "bahan": ["Marjan Melon", "Gula", "Air", "Gelas Cup", "Sedotan", "Plastik Pres", "Kresek", "Es Batu", "Selasih + Jeruk Nipis", "Listrik, Gas", "Tenaga"]}, {"nama": "MELON YAKULT", "bahan": ["Marjan Melon", "Gula", "Air", "Gelas Cup", "Sedotan", "Plastik Pres", "Kresek", "Es Batu", "Yakult", "Listrik, Gas", "Tenaga"]}, {"nama": "ES JERUK PERAS", "bahan": ["Jeruk peras", "Gula", "Air", "Gelas Cup", "Sedotan", "Plastik Pres", "Kresek", "Es Batu", "Listrik, Gas", "Tenaga"]}], "MILKY": [{"nama": "MILK / CHOCO MILK", "bahan": ["Krimer", "Air", "Gelas Cup", "Sedotan", "Plastik Pres", "Kresek", "Es Batu", "SKM", "Listrik, Gas", "Tenaga"]}, {"nama": "JELLY MILK/ CHOCO", "bahan": ["Krimer", "Air", "Gelas Cup", "Sedotan", "Plastik Pres", "Kresek", "Es Batu", "SKM", "Jelly", "Listrik, Gas", "Tenaga"]}, {"nama": "OREO MILK/CHOCO", "bahan": ["Krimer", "Air", "Gelas Cup", "Sedotan", "Plastik Pres", "Kresek", "Es Batu", "SKM", "Oreo", "Listrik, Gas", "Tenaga"]}, {"nama": "OREO JELLY MILK/ CHOCO", "bahan": ["Krimer", "Air", "Gelas Cup", "Sedotan", "Plastik Pres", "Kresek", "Es Batu", "SKM", "Jelly", "Oreo", "Listrik, Gas", "Tenaga"]}], "JELLY": [{"nama": "MILO JELLY", "bahan": ["Gula", "Air", "Gelas Cup", "Sedotan", "Plastik Pres", "Kresek", "Es Batu", "SKM", "Milo", "Jelly", "Listrik, Gas", "Tenaga"]}, {"nama": "MILO TANPA JELLY", "bahan": ["Gula", "Air", "Gelas Cup", "Sedotan", "Plastik Pres", "Kresek", "Es Batu", "SKM", "Milo", "Listrik, Gas", "Tenaga"]}, {"nama": "MANGGA JELLY", "bahan": ["Krimer", "Air", "Gelas Cup", "Sedotan", "Plastik Pres", "Kresek", "Es Batu", "SKM", "Serbuk Mangga", "Jelly", "Listrik, Gas", "Tenaga"]}, {"nama": "MANGGA TANPA JELLY", "bahan": ["Krimer", "Air", "Gelas Cup", "Sedotan", "Plastik Pres", "Kresek", "Es Batu", "SKM", "Serbuk Mangga", "Listrik, Gas", "Tenaga"]}, {"nama": "STROBERI JELLY", "bahan": ["Air", "Gelas Cup", "Sedotan", "Plastik Pres", "Kresek", "Es Batu", "SKM", "Serbuk stroberi", "Jelly", "Cimory", "Listrik, Gas", "Tenaga"]}, {"nama": "STROBERI TANPA JELLY", "bahan": ["Air", "Gelas Cup", "Sedotan", "Plastik Pres", "Kresek", "Es Batu", "SKM", "Serbuk stroberi", "Cimory", "Listrik, Gas", "Tenaga"]}], "SASHET": [{"nama": "ES COKLAT", "bahan": ["Champion", "Air", "Gelas Cup", "Sedotan", "Plastik Pres", "Kresek", "Es Batu", "SKM", "Listrik, Gas", "Tenaga"]}, {"nama": "BENG BENG", "bahan": ["Beng beng", "Air", "Gelas Cup", "Sedotan", "Plastik Pres", "Kresek", "Es Batu", "Gula", "Listrik, Gas", "Tenaga"]}, {"nama": "CHOCOLATOS", "bahan": ["Chocolatos", "Air", "Gelas Cup", "Sedotan", "Plastik Pres", "Kresek", "Es Batu", "Gula", "Listrik, Gas", "Tenaga"]}, {"nama": "HILO", "bahan": ["Hilo", "Air", "Gelas Cup", "Sedotan", "Plastik Pres", "Kresek", "Es Batu", "Gula", "Listrik, Gas", "Tenaga"]}, {"nama": "Good Day Capucino", "bahan": ["Good Day Capucino", "Air", "Gelas Cup", "Sedotan", "Plastik Pres", "Kresek", "Es Batu", "Gula", "Listrik, Gas", "Tenaga"]}, {"nama": "GOOD DAY", "bahan": ["Good Day Moca", "Air", "Gelas Cup", "Sedotan", "Plastik Pres", "Kresek", "Es Batu", "Gula", "Listrik, Gas", "Tenaga"]}, {"nama": "GOOD DAY FREZZ", "bahan": ["Good Day Moca", "Air", "Gelas Cup", "Sedotan", "Plastik Pres", "Kresek", "Es Batu", "Gula", "Listrik, Gas", "Tenaga"]}, {"nama": "BONTEH MACHA", "bahan": ["Bonteh Macha", "Air", "Gelas Cup", "Sedotan", "Plastik Pres", "Kresek", "Es Batu", "Gula", "Listrik, Gas", "Tenaga"]}, {"nama": "BONTEH TEH TARIK", "bahan": ["Bonteh teh tarik", "Air", "Gelas Cup", "Sedotan", "Plastik Pres", "Kresek", "Es Batu", "Gula", "Listrik, Gas", "Tenaga"]}]};
@@ -102,13 +108,17 @@ function cekPeringatanStokMenipis() {
 
 function renderProduk() {
   const q = $('cari').value.trim().toLowerCase();
-  const list = q
-    ? daftarProduk.filter(p => p.nama_barang.toLowerCase().includes(q) || p.kode_barang.toLowerCase().includes(q))
-    : daftarProduk;
+  const list = daftarProduk.filter(p => {
+    const kat = normalisasiKategori(p.kategori);
+    if (filterKategoriProduk !== 'semua' && kat !== filterKategoriProduk) return false;
+    if (!q) return true;
+    return p.nama_barang.toLowerCase().includes(q) || p.kode_barang.toLowerCase().includes(q);
+  });
 
   $('list-produk').innerHTML = list.length ? list.map(p => {
     const habis = p.stok <= 0;
     const minBatas = Number(p.stok_min ?? 5);
+    const kat = normalisasiKategori(p.kategori);
     const chip = habis
       ? '<span class="chip out">Habis</span>'
       : p.stok <= minBatas
@@ -123,6 +133,7 @@ function renderProduk() {
       ${imgTag}
       <span class="kode">${esc(p.kode_barang)}</span>
       <span class="nama">${esc(p.nama_barang)}</span>
+      <span class="kat-badge">${kat}</span>
       <span class="harga">${rp(p.harga_jual)}</span>${chip}
     </button>`;
   }).join('') : '<div class="empty">Produk tidak ditemukan</div>';
@@ -162,6 +173,8 @@ function resetFormProduk() {
   $('form-produk').reset();
   $('f-modal').value = 0;
   $('f-stok-min').value = 5;
+  if ($('f-kat-minuman')) $('f-kat-minuman').checked = true;
+  if ($('f-kat-makanan')) $('f-kat-makanan').checked = false;
   $('f-preview').src = '';
   $('f-preview').hidden = true;
   $('btn-hapus-foto').hidden = true;
@@ -181,6 +194,9 @@ function isiFormEdit(id) {
   $('f-jual').value = p.harga_jual;
   $('f-stok').value = p.stok;
   $('f-stok-min').value = p.stok_min ?? 5;
+  const katEdit = normalisasiKategori(p.kategori);
+  if ($('f-kat-minuman')) $('f-kat-minuman').checked = katEdit === 'minuman';
+  if ($('f-kat-makanan')) $('f-kat-makanan').checked = katEdit === 'makanan';
   $('f-foto').value = '';
   $('f-foto-lama').value = p.foto_url || '';
 
@@ -228,7 +244,8 @@ async function simpanProduk(e) {
       foto_url = await uploadFotoProduk(fileFoto);
     }
 
-    const payload = { kode_barang, nama_barang, harga_modal, harga_jual, stok, stok_min, foto_url };
+    const kategori = ($('f-kat-makanan') && $('f-kat-makanan').checked) ? 'makanan' : 'minuman';
+    const payload = { kode_barang, nama_barang, kategori, harga_modal, harga_jual, stok, stok_min, foto_url };
     const { data: savedRow, error } = id
       ? await db.from('produk').update(payload).eq('id', id).select().single()
       : await db.from('produk').insert([payload]).select().single();
@@ -314,23 +331,20 @@ function ekstrakInfoHargaStok(logItem) {
   };
 }
 
-// --- TUTUP DRAWER HELPER ---
-function tutupDrawerStok() {
-  if ($('side-drawer')) $('side-drawer').hidden = true;
-  if ($('drawer-backdrop')) $('drawer-backdrop').hidden = true;
-}
-
-// --- NAVIGASI BAGIAN DI MODAL RESTOCK, REKAP STOK, LABA & REFERENSI ---
+// --- NAVIGASI TAB DI MODAL RESTOCK, REKAP STOK & LABA ---
 function pilihTabStokModal(tabName) {
   const tabs = ['input', 'rekap', 'laba', 'ref-hpp', 'ref-oktober'];
   tabs.forEach(t => {
     const el = $('tab-stok-' + t);
     if (el) el.hidden = t !== tabName;
   });
+  document.querySelectorAll('#stok-subtabs .sub-tab').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.stokTab === tabName);
+  });
 
-  if (tabName === 'input') $('judul-modal-stok').textContent = 'Input Stok & Log';
+  if (tabName === 'input') $('judul-modal-stok').textContent = 'Restock & Riwayat Stok';
   if (tabName === 'rekap') {
-    $('judul-modal-stok').textContent = 'Rekap Stok & Harga';
+    $('judul-modal-stok').textContent = 'Rekap Stok Masuk/Keluar & Harga';
     renderRekapStokHarga();
   }
   if (tabName === 'laba') {
@@ -535,7 +549,7 @@ async function hapusSemuaStokLog() {
   }
 }
 
-// --- REKAP STOK: HITUNG STOK BARANG MASUK & KELUAR BESERTA HARGANYA ---
+// --- TAB 2: HITUNG STOK BARANG MASUK & KELUAR BESERTA HARGANYA ---
 function renderRekapStokHarga() {
   const filterProd = $('rekap-stok-filter-produk') ? $('rekap-stok-filter-produk').value : 'semua';
   const filterTgl = $('rekap-stok-tgl') ? $('rekap-stok-tgl').value : '';
@@ -636,7 +650,7 @@ function renderRekapStokHarga() {
   `).join('');
 }
 
-// --- HITUNG LABA KOTOR & LABA BERSIH (INPUT BAHAN PER KELOMPOK & PER ITEM) ---
+// --- TAB 3: HITUNG LABA KOTOR & LABA BERSIH (INPUT BAHAN PER KELOMPOK & PER ITEM) ---
 async function sinkronOmzetUntukLaba() {
   const sumber = $('lb-sumber-omzet') ? $('lb-sumber-omzet').value : 'hari_ini';
   if (sumber === 'manual') {
@@ -827,8 +841,27 @@ $('btn-hapus-foto').addEventListener('click', () => {
   $('btn-hapus-foto').hidden = true;
 });
 
-// Event Listener Produk & Kelola
+// Event Listener Produk, Kelola & Restock
 $('cari').addEventListener('input', renderProduk);
+if ($('f-kat-minuman') && $('f-kat-makanan')) {
+  $('f-kat-minuman').addEventListener('change', () => {
+    if ($('f-kat-minuman').checked) $('f-kat-makanan').checked = false;
+    else $('f-kat-makanan').checked = true;
+  });
+  $('f-kat-makanan').addEventListener('change', () => {
+    if ($('f-kat-makanan').checked) $('f-kat-minuman').checked = false;
+    else $('f-kat-minuman').checked = true;
+  });
+}
+if ($('filter-kat-produk')) {
+  $('filter-kat-produk').addEventListener('click', e => {
+    const b = e.target.closest('button[data-kat]');
+    if (!b) return;
+    filterKategoriProduk = b.dataset.kat;
+    document.querySelectorAll('#filter-kat-produk .kat-pill').forEach(x => x.classList.toggle('active', x === b));
+    renderProduk();
+  });
+}
 $('btn-buka-kelola').addEventListener('click', () => {
   if (!isAdmin()) return toast('Akses ditolak: Khusus Admin');
   resetFormProduk();
@@ -849,33 +882,19 @@ $('tabel-kelola').addEventListener('click', e => {
   if (b.dataset.aksi === 'hapus') hapusProduk(id);
 });
 
-// Event Listener Accordion Stok & Restock di Drawer
-if ($('btn-toggle-restock-menu') && $('submenu-restock')) {
-  $('btn-toggle-restock-menu').addEventListener('click', e => {
-    e.stopPropagation();
-    const submenu = $('submenu-restock');
-    const willOpen = !submenu.classList.contains('open');
-    submenu.classList.toggle('open', willOpen);
-    $('btn-toggle-restock-menu').setAttribute('aria-expanded', willOpen ? 'true' : 'false');
-  });
-
-  $('submenu-restock').addEventListener('click', e => {
-    const btn = e.target.closest('button[data-open-stok-tab]');
-    if (!btn) return;
-    tutupDrawerStok();
-    bukaModalRestock(null, btn.dataset.openStokTab);
-  });
-}
-
-// Event Listener Tombol Terpisah Laba, Banner & Tutup Modal
-if ($('btn-buka-laba')) {
-  $('btn-buka-laba').addEventListener('click', () => {
-    tutupDrawerStok();
-    bukaModalRestock(null, 'laba');
-  });
-}
-if ($('btn-lihat-belanja')) $('btn-lihat-belanja').addEventListener('click', () => bukaModalRestock(null, 'input'));
+// Event Listener Drawer & Modal Restock + Rekap Stok + Laba
+// Dipindahkan ke restock_hpp.js
+// if ($('btn-buka-restock')) $('btn-buka-restock').addEventListener('click', () => bukaModalRestock(null, 'input'));
+// if ($('btn-buka-laba')) $('btn-buka-laba').addEventListener('click', () => bukaModalRestock(null, 'laba'));
+// if ($('btn-lihat-belanja')) $('btn-lihat-belanja').addEventListener('click', () => bukaModalRestock(null, 'input'));
 if ($('btn-tutup-restock')) $('btn-tutup-restock').addEventListener('click', () => $('modal-restock').close());
+
+if ($('stok-subtabs')) {
+  $('stok-subtabs').addEventListener('click', e => {
+    const b = e.target.closest('button[data-stok-tab]');
+    if (b) pilihTabStokModal(b.dataset.stokTab);
+  });
+}
 
 if ($('rs-produk')) $('rs-produk').addEventListener('change', isiHargaDefaultRestock);
 if ($('rs-qty')) $('rs-qty').addEventListener('input', hitungTotalHargaInputRestock);
@@ -899,7 +918,7 @@ if ($('tabel-belanja')) {
   });
 }
 
-// Event Listener Filter Rekap Stok & Harga
+// Event Listener Filter Tab 2 (Rekap Stok & Harga)
 if ($('rekap-stok-filter-produk')) $('rekap-stok-filter-produk').addEventListener('change', renderRekapStokHarga);
 if ($('rekap-stok-tgl')) $('rekap-stok-tgl').addEventListener('change', renderRekapStokHarga);
 if ($('btn-reset-filter-rekap-stok')) {
@@ -910,7 +929,7 @@ if ($('btn-reset-filter-rekap-stok')) {
   });
 }
 
-// Event Listener Hitung Laba Kotor & Laba Bersih
+// Event Listener Tab 3 (Hitung Laba Kotor & Laba Bersih)
 if ($('lb-sumber-omzet')) $('lb-sumber-omzet').addEventListener('change', sinkronOmzetUntukLaba);
 if ($('btn-sync-omzet-kasir')) $('btn-sync-omzet-kasir').addEventListener('click', sinkronOmzetUntukLaba);
 if ($('lb-omzet-nominal')) $('lb-omzet-nominal').addEventListener('input', hitungLabaKotorBersih);
@@ -990,7 +1009,8 @@ if ($('wadah-kelompok-bahan')) {
   });
 }
 
-// --- REFERENSI MENU & HPP (TANPA HARGA OTOMATIS, OVERWRITE JIKA DUPLIKAT) ---
+
+// --- SUB-MENU 4: REFERENSI MENU & HPP (TANPA HARGA OTOMATIS, OVERWRITE JIKA DUPLIKAT) ---
 function renderReferensiHpp() {
   const selKat = $('ref-hpp-kategori');
   const tbody = $('tabel-ref-hpp');
@@ -1053,6 +1073,7 @@ async function terapkanMenuHppKeProduk(kat, idx) {
     p => String(p.nama_barang || '').trim().toLowerCase() === item.nama.trim().toLowerCase()
   );
 
+  // Buka dialog konfirmasi harga manual (tidak otomatis)
   const labelAksi = existing
     ? `Menu "${item.nama}" sudah ada. Data lama akan diganti.`
     : `Tambahkan menu baru "${item.nama}" (${kat}).`;
@@ -1091,7 +1112,7 @@ async function terapkanMenuHppKeProduk(kat, idx) {
   renderReferensiHpp();
 }
 
-// --- REFERENSI ARUS KAS & PENGELUARAN OKTOBER 2026 ---
+// --- SUB-MENU 5: REFERENSI ARUS KAS & PENGELUARAN OKTOBER 2026 ---
 function renderReferensiOktober() {
   if ($('okt-saldo-awal')) $('okt-saldo-awal').textContent = rp(REF_OKTOBER_2026.saldo_awal);
   if ($('okt-pemasukan')) $('okt-pemasukan').textContent = rp(REF_OKTOBER_2026.total_pemasukan);
@@ -1128,7 +1149,7 @@ function renderReferensiOktober() {
     : `<tr><td colspan="${admin ? 3 : 2}" style="text-align:center;color:var(--muted);padding:14px">Tidak ada item pengeluaran untuk filter ini.</td></tr>`;
 }
 
-// Event Listener Ref HPP
+// Event Listener Sub-Menu 4 (Ref HPP)
 if ($('ref-hpp-kategori')) $('ref-hpp-kategori').addEventListener('change', renderReferensiHpp);
 if ($('ref-hpp-cari')) $('ref-hpp-cari').addEventListener('input', renderReferensiHpp);
 if ($('tabel-ref-hpp')) {
@@ -1140,7 +1161,7 @@ if ($('tabel-ref-hpp')) {
   });
 }
 
-// Event Listener Ref Oktober 2026
+// Event Listener Sub-Menu 5 (Ref Oktober 2026)
 if ($('ref-okt-kategori')) $('ref-okt-kategori').addEventListener('change', renderReferensiOktober);
 if ($('ref-okt-cari')) $('ref-okt-cari').addEventListener('input', renderReferensiOktober);
 if ($('tabel-ref-okt')) {
