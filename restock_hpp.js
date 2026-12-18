@@ -547,11 +547,31 @@
 
   // --- BIND EVENT LISTENERS ---
   document.addEventListener('DOMContentLoaded', () => {
+    // Tombol utama Stok & Restock (langsung buka tab Pengeluaran Harian)
+    if ($('btn-buka-restock')) {
+      $('btn-buka-restock').addEventListener('click', e => {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        tutupDrawer();
+        bukaModalRestockBaru('pengeluaran');
+      }, true);
+    }
+
+    // Banner Stok Menipis -> Daftar Belanja
+    if ($('btn-lihat-belanja')) {
+      $('btn-lihat-belanja').addEventListener('click', e => {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        bukaModalRestockBaru('pengeluaran');
+      }, true);
+    }
+
     // Submenu accordion Stok & Restock
     if ($('submenu-restock')) {
       $('submenu-restock').addEventListener('click', e => {
         const btn = e.target.closest('button[data-open-stok-tab]');
         if (!btn) return;
+        e.preventDefault();
         e.stopImmediatePropagation();
         tutupDrawer();
         bukaModalRestockBaru(btn.dataset.openStokTab);
@@ -561,6 +581,7 @@
     // Tombol terpisah Hitung HPP & Laba
     if ($('btn-buka-laba')) {
       $('btn-buka-laba').addEventListener('click', e => {
+        e.preventDefault();
         e.stopImmediatePropagation();
         tutupDrawer();
         bukaModalRestockBaru('laba');
