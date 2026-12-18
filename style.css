@@ -538,3 +538,65 @@ table.tbl tr:last-child td{border-bottom:0}
   margin-top: 2px;
   font-size: 11px;
 }
+
+.kat-filter-bar {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.kat-pill {
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--line, #d4d4d4);
+  background: #fff;
+  color: #111;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.kat-pill.active {
+  background: #111;
+  color: #fff;
+  border-color: #111;
+}
+
+.kat-check-group {
+  display: flex;
+  gap: 16px;
+  margin-top: 6px;
+}
+
+.kat-check-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border: 1px solid var(--line, #d4d4d4);
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: 700;
+  font-size: 13px;
+  color: #111;
+  margin: 0;
+}
+
+.kat-check-item input[type="checkbox"] {
+  width: 17px;
+  height: 17px;
+  accent-color: #111;
+}
+
+.kat-badge {
+  display: inline-block;
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: #efefef;
+  color: #333;
+  margin-top: 4px;
+}
