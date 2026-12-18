@@ -395,14 +395,17 @@
     $('hpp-nama').value = menu.nama_menu;
     $('hpp-cup').value = menu.jumlah_cup;
     $('hpp-jual').value = menu.harga_jual;
-    currentHppRows = (data || []).map(b => ({
-      nama_bahan: b.nama_bahan || '',
-      harga_beli: b.harga_beli ?? '',
-      isi: b.isi ?? '',
-      yang_dipakai: b.yang_dipakai ?? '',
-      is_biaya_tetap: !!b.is_biaya_tetap,
-      estimasi_manual: b.estimasi_manual ?? ''
-    }));
+    currentHppRows = (data || []).map(b => {
+      const hasManual = b.estimasi_manual !== null && b.estimasi_manual !== undefined && (b.is_biaya_tetap || Number(b.estimasi_manual) > 0);
+      return {
+        nama_bahan: b.nama_bahan || '',
+        harga_beli: b.harga_beli ?? '',
+        isi: b.isi ?? '',
+        yang_dipakai: b.yang_dipakai ?? '',
+        is_biaya_tetap: !!b.is_biaya_tetap,
+        estimasi_manual: hasManual ? b.estimasi_manual : ''
+      };
+    });
     $('btn-hapus-hpp').hidden = false;
     renderChipsHpp();
     renderHppRows();
@@ -410,6 +413,9 @@
 
   function estimasiBaris(row) {
     if (row.is_biaya_tetap) return Number(row.estimasi_manual) || 0;
+    if (row.estimasi_manual !== '' && row.estimasi_manual !== null && row.estimasi_manual !== undefined) {
+      return Number(row.estimasi_manual) || 0;
+    }
     const beli = Number(row.harga_beli) || 0;
     const isi = Number(row.isi) || 0;
     const pakai = Number(row.yang_dipakai) || 0;
@@ -435,15 +441,15 @@
     const tbody = $('tabel-hpp-bahan');
     tbody.innerHTML = currentHppRows.map((r, i) => {
       const est = estimasiBaris(r);
+      const isManual = r.is_biaya_tetap || (r.estimasi_manual !== '' && r.estimasi_manual !== null && r.estimasi_manual !== undefined);
+      const estVal = isManual ? r.estimasi_manual : (est > 0 ? Math.round(est) : '');
       return `
         <tr>
           <td><input class="rh-inp-tbl" data-hpp-idx="${i}" data-hpp-field="nama_bahan" value="${esc(r.nama_bahan)}" placeholder="Nama bahan"></td>
           <td>${r.is_biaya_tetap ? '<span style="font-size:12px;color:var(--muted)">Biaya Tetap</span>' : `<input type="number" class="rh-inp-tbl rh-num" data-hpp-idx="${i}" data-hpp-field="harga_beli" value="${esc(r.harga_beli)}" placeholder="0">`}</td>
           <td>${r.is_biaya_tetap ? '—' : `<input type="number" step="any" class="rh-inp-tbl rh-num" data-hpp-idx="${i}" data-hpp-field="isi" value="${esc(r.isi)}" placeholder="0">`}</td>
           <td>${r.is_biaya_tetap ? '—' : `<input type="number" step="any" class="rh-inp-tbl rh-num" data-hpp-idx="${i}" data-hpp-field="yang_dipakai" value="${esc(r.yang_dipakai)}" placeholder="0">`}</td>
-          <td>${r.is_biaya_tetap
-            ? `<input type="number" class="rh-inp-tbl rh-num" data-hpp-idx="${i}" data-hpp-field="estimasi_manual" value="${esc(r.estimasi_manual)}" placeholder="Input manual">`
-            : `<strong data-hpp-est="${i}">${rp(Math.round(est))}</strong>`}</td>
+          <td><input type="number" class="rh-inp-tbl rh-num" data-hpp-idx="${i}" data-hpp-field="estimasi_manual" data-hpp-est-inp="${i}" value="${esc(estVal)}" placeholder="Otomatis / manual"></td>
           <td><button type="button" class="btn-del" data-del-hpp-row="${i}">Hapus</button></td>
         </tr>
       `;
@@ -483,7 +489,9 @@
         isi: r.is_biaya_tetap ? null : (r.isi === '' ? null : Number(r.isi)),
         yang_dipakai: r.is_biaya_tetap ? null : (r.yang_dipakai === '' ? null : Number(r.yang_dipakai)),
         is_biaya_tetap: !!r.is_biaya_tetap,
-        estimasi_manual: r.is_biaya_tetap ? (Number(r.estimasi_manual) || 0) : 0,
+        estimasi_manual: r.is_biaya_tetap
+          ? (Number(r.estimasi_manual) || 0)
+          : (r.estimasi_manual !== '' && r.estimasi_manual !== null && r.estimasi_manual !== undefined ? Number(r.estimasi_manual) : null),
         urutan: idx
       }));
 
@@ -676,8 +684,15 @@
         const idx = Number(inp.dataset.hppIdx);
         const field = inp.dataset.hppField;
         currentHppRows[idx][field] = inp.value;
-        const estEl = document.querySelector(`[data-hpp-est="${idx}"]`);
-        if (estEl) estEl.textContent = rp(Math.round(estimasiBaris(currentHppRows[idx])));
+
+        if (field === 'harga_beli' || field === 'isi' || field === 'yang_dipakai') {
+          currentHppRows[idx].estimasi_manual = '';
+          const estInp = document.querySelector(`input[data-hpp-est-inp="${idx}"]`);
+          if (estInp) {
+            const est = estimasiBaris(currentHppRows[idx]);
+            estInp.value = est > 0 ? Math.round(est) : '';
+          }
+        }
         hitungRingkasanHpp();
       });
       $('tabel-hpp-bahan').addEventListener('click', e => {
